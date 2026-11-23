@@ -1,6 +1,6 @@
 #pragma once
 #include <PK/Physics/ModelBVH.hpp>
-#include <PK/Render/Resources/shader.hpp>
+#include <PK/Render/shader.hpp>
 
 namespace Perekop {
     inline pk::ModelBVH ModelBVH;
@@ -9,5 +9,5 @@ namespace Perekop {
     void initRender();
 
     void stepDrawer();
-    void stepPhysics(float);
+    void stepPhysics(f32);
 }

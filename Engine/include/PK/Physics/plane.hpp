@@ -1,5 +1,5 @@
 #pragma once
-#include <PK/Math/pose.hpp>
+#include <PK/Math/transform.hpp>
 
 namespace pk {
     namespace physics {
@@ -11,13 +11,8 @@ namespace pk {
                 return {from, normalize(at - from)}; 
             }
         
-            float distance(vec3 point) const noexcept;
+            f32 distance(vec3 point) const noexcept;
             vec3 project(vec3 point) const noexcept;
         };
     }
-
-    [[nodiscard]] physics::plane worldspace(physics::plane, pose) noexcept;
-    [[nodiscard]] physics::plane worldspace(physics::plane, vec3) noexcept;
-    [[nodiscard]] physics::plane localspace(physics::plane, pose) noexcept;
-    [[nodiscard]] physics::plane localspace(physics::plane, vec3) noexcept;
 }

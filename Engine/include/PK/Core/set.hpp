@@ -1,6 +1,5 @@
 #pragma once
-
-#include <PK/Core/vector.hpp>
+#include "./vector.hpp"
 #include <PK/debug.hpp>
 
 #include <utility>
@@ -8,7 +7,7 @@
 namespace pk {
     template <typename T> class SID;
     template <typename T> class handle;
-    static inline constexpr uint nullid{~0u};
+    static inline constexpr u32 nullid{~0u};
   
     template <typename T> class set {
         friend SID<T>;
@@ -31,7 +30,7 @@ namespace pk {
             constexpr auto* begin(this auto&& s) noexcept { return s.data.begin(); }
             constexpr auto* end(this auto&& s)   noexcept { return s.data.end(); }
 
-            constexpr uint size() const noexcept { return data.size(); }
+            constexpr u32 size() const noexcept { return data.size(); }
 
             constexpr auto* operator[](this auto&& v, SID<T> i) noexcept { 
                 SID<T> dpos = v.find(i);
@@ -89,7 +88,7 @@ namespace pk {
             SID<T> getID() noexcept { return ID; }
 
             template <typename... args>
-            inline static handle& create(args... arg) requires (std::is_constructible_v<T, args...>) { 
+            inline static handle& create(args&&... arg) requires (std::is_constructible_v<T, args...>) { 
                 return items.create(std::forward<args>(arg)...);
             }
 
@@ -103,17 +102,17 @@ namespace pk {
         friend set<T>;
 
         union {
-            struct { uint inx : 24, gen : 8; };
+            struct { u32 inx : 24, gen : 8; };
 
-            uint x{nullid};
+            u32 x{nullid};
         };
 
         public: 
             SID() noexcept = default;
-            SID(uint x) noexcept: x(x) {}
-            SID(uint inx, uint gen) noexcept: inx(inx), gen(gen) {}
+            SID(u32 x) noexcept: x(x) {}
+            SID(u32 inx, u32 gen) noexcept: inx(inx), gen(gen) {}
 
-            operator uint() const noexcept { return x; }
+            operator u32() const noexcept { return x; }
 
             auto* get() const noexcept {
                 return handle<T>::items[*this];

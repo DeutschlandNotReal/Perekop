@@ -1,19 +1,20 @@
 #include <PK/Physics/ModelBVH.hpp>
+#include <PK/Core/stack.hpp>
 
 #include <algorithm>
 
 using namespace pk;
 
 namespace {
-    constexpr int   leafSize{4};
-    constexpr float noHit{1e30f};
+    constexpr i32 leafSize{4};
+    constexpr f32 noHit{1e30f};
 
-    float enter(const AABB& box, vec3 o, vec3 inv, float tmax) noexcept {
+    f32 enter(const AABB& box, vec3 o, vec3 inv, f32 tmax) noexcept {
         vec3 a = (box.min - o) * inv, b = (box.max - o) * inv;
         vec3 lo = glm::min(a, b), hi = glm::max(a, b);
 
-        float tn = pk::max(lo.x, lo.y, lo.z, 0.f);
-        float tf = pk::min(hi.x, hi.y, hi.z, tmax);
+        f32 tn = pk::max(lo.x, lo.y, lo.z, 0.f);
+        f32 tf = pk::min(hi.x, hi.y, hi.z, tmax);
 
         return tn <= tf ? tn : -1.f;
     }
@@ -29,24 +30,24 @@ void ModelBVH::construct(span<ModelHandle> handles) {
     items.reserve(handles.size());
 
     for (const ModelHandle& model : handles)
-        items.emplace(item{model.getID(), model.getWorldAABB()});
+        items.emplace(item{model.getID(), model.bounds.transform(model.t, model.scale)});
 
     if (items.empty()) return;
 
     nodes.reserve(items.size());
 
-    auto build = [&](auto&& self, int i, int j) -> int {
-        int id = nodes.size();
+    auto build = [&](auto&& self, i32 i, i32 j) -> i32 {
+        i32 id = nodes.size();
         nodes.emplace();
 
         AABB box = items[i].bounds;
         vec3 lo = box.getCentre(), hi = lo;
 
-        for (int k{i + 1}; k < j; ++k) {
+        for (i32 k{i + 1}; k < j; ++k) {
             const AABB& b = items[k].bounds;
             vec3 c = b.getCentre();
 
-            box = AABB::combine(box, b);
+            box = AABB::merge(box, b);
             lo  = glm::min(lo, c);
             hi  = glm::max(hi, c);
         }
@@ -61,8 +62,8 @@ void ModelBVH::construct(span<ModelHandle> handles) {
         }
 
         vec3 e = hi - lo;
-        int axis = e.x > e.y ? (e.x > e.z ? 0 : 2) : (e.y > e.z ? 1 : 2);
-        int mid  = (i + j) / 2;
+        i32 axis = e.x > e.y ? (e.x > e.z ? 0 : 2) : (e.y > e.z ? 1 : 2);
+        i32 mid  = (i + j) / 2;
 
         std::nth_element(
             items.begin() + i, items.begin() + mid, items.begin() + j,
@@ -71,8 +72,8 @@ void ModelBVH::construct(span<ModelHandle> handles) {
             }
         );
 
-        int l = self(self, i, mid);
-        int r = self(self, mid, j);
+        i32 l = self(self, i, mid);
+        i32 r = self(self, mid, j);
 
         nodes[id].lhs = l;
         nodes[id].rhs = r;
@@ -87,55 +88,56 @@ span<ModelID> ModelBVH::query(AABB bounds) const noexcept {
     static thread_local vector<ModelID> out;
     out.clear();
 
-    int stack[128], top{0};
-    if (!nodes.empty()) stack[top++] = 0;
+    stack<i32, 128> stack;
+    if (!nodes.empty()) stack.push(0);
 
-    while (top) {
-        const node& n = nodes[stack[--top]];
+    while (stack.size()) {
+        const node& n = nodes[stack.pop()];
         if (!n.bounds.intersects(bounds)) continue;
 
         if (n.leaf) {
-            for (int k{n.lhs}; k < n.rhs; ++k)
+            for (i32 k{n.lhs}; k < n.rhs; ++k)
                 if (items[k].bounds.intersects(bounds)) out.emplace(items[k].id);
             continue;
         }
 
-        stack[top++] = n.rhs;
-        stack[top++] = n.lhs;
+        stack.push(n.rhs);
+        stack.push(n.lhs);
     }
 
     return span<ModelID>{out.begin(), out.end()};
 }
 
 ModelBVH::rayresult ModelBVH::cast(ray r) const noexcept {
-    rayresult res{.dst = noHit};
-    if (nodes.empty()) return res;
+    rayresult result {.dst = -1.f};
+    if (nodes.empty()) return result;
+    vec3 invdir = rcp(r.dir);
 
-    struct entry { int id; float t; } stack[128];
-    int top{0};
+    struct entry { i32 id; f32 t; };
+    stack<entry, 128> stack;
 
-    float t0 = enter(nodes[0].bounds, r.pos, r.invdir, res.dst);
-    if (t0 >= 0.f) stack[top++] = {0, t0};
+    f32 t0 = nodes[0].bounds.raycast(r, invdir);
+    if (t0 >= 0.f) stack.push(0, t0);
 
-    while (top) {
-        auto [id, t] = stack[--top];
-        if (t > res.dst) continue;
+    while (stack.size()) {
+        auto [id, t] = stack.pop();
+        if (t > result.dst) continue;
 
         const node& n = nodes[id];
 
         if (n.leaf) {
-            for (int k{n.lhs}; k < n.rhs; ++k) {
-                float td = enter(items[k].bounds, r.pos, r.invdir, res.dst);
+            for (i32 k{n.lhs}; k < n.rhs; ++k) {
+                f32 td = items[k].bounds.raycast(r, invdir);
                 if (td < 0.f) continue;
 
-                res.dst = td;
-                res.hit = items[k].id;
+                result.dst = td;
+                result.hit = items[k].id;
             }
             continue;
         }
 
-        float tl = enter(nodes[n.lhs].bounds, r.pos, r.invdir, res.dst);
-        float tr = enter(nodes[n.rhs].bounds, r.pos, r.invdir, res.dst);
+        f32 tl = nodes[n.lhs].bounds.raycast(r, invdir);
+        f32 tr = nodes[n.rhs].bounds.raycast(r, invdir);
 
         if (tl >= 0.f && tr >= 0.f) {
             if (tl < tr) { stack[top++] = {n.rhs, tr}; stack[top++] = {n.lhs, tl}; }

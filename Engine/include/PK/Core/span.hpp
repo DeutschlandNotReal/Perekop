@@ -1,23 +1,23 @@
 #pragma once
-
-#include <PK/Core/memory.hpp>
+#include "./memory.hpp"
 
 namespace pk {
     template <typename T = void> class span {
         T* data{nullptr}, *cap{nullptr};
+
         public:
             constexpr auto* begin(this auto&& s) noexcept { return s.data; }
             constexpr auto* end(this auto&& s) noexcept { return s.cap; }
-            constexpr auto& operator[](this auto&& s, uint i) noexcept { return s.data[i]; }
+            constexpr auto& operator[](this auto&& s, u32 i) noexcept { return s.data[i]; }
 
-            constexpr uint size() const noexcept { return cap - data; }
+            constexpr u32 size() const noexcept { return cap - data; }
 
-            constexpr span() noexcept = default;
+            constexpr span() = default;
             constexpr span(T* single) noexcept: data(single), cap(single+1) {}
             constexpr span(T* first, T* end) noexcept: data(first), cap(end) {}
-            constexpr span(T* first, uint n) noexcept: data(first), cap(first + n) {}
+            constexpr span(T* first, u32 n) noexcept: data(first), cap(first + n) {}
             
-            template <uint L> constexpr span(T (&items)[L]): data(items), cap(items+L) {}
+            template <u32 L> constexpr span(T (&items)[L]): data(items), cap(items+L) {}
 
             constexpr explicit operator bool() const noexcept { return data != nullptr; }
             constexpr bool operator!()         const noexcept { return data == nullptr; }
@@ -31,42 +31,37 @@ namespace pk {
                 cap((T*)container.end())
             {}
 
-            template <typename f, typename... A> 
-            void map(A... args, T* result) const noexcept {
-                for (uint i{0}; i < size(); i++) result[i] = f(data[i], std::forward(args...));
-            }
-
-            auto subspan(this auto&& self, uint i, uint j) noexcept {
-                return span{self.data+i, j-i};
+            auto select(this auto&& self, u32 i, u32 j) noexcept {
+                return decltype(*self) {self.data+i, j-i};
             }
     };
 
     template <> class span<void> {
-        const void* data{nullptr}, *cap{nullptr};
+        char* data{nullptr}, *cap{nullptr};
+
         public:
             constexpr const void* begin() const noexcept { return data; }
             constexpr const void* end()   const noexcept { return cap; }
-            constexpr uint size() const noexcept { return (char*)cap - (char*)data; }
+            constexpr u32 size() const noexcept { return cap - data; }
 
             constexpr explicit operator bool() const noexcept { return data != nullptr; }
             constexpr bool operator!()         const noexcept { return data == nullptr; }
-
-            template <typename T> span(const span<T> from) noexcept:
-                data((const void*) from.begin()),
-                cap((const void*) from.end())
-            {}
     
-            template <typename T> const T& operator[](uint i) noexcept {
+            template <typename T> T& operator[](u32 i) noexcept {
+                return *((T*)data + i);
+            }
+
+            template <typename T> const T& operator[](u32 i) const noexcept {
                 return *((const T*)data + i);
             }
-            
+
             template <typename C>
-            constexpr span(const C& container) noexcept requires(
-                std::is_convertible_v<decltype(container.begin()), const void*> &&
-                std::is_convertible_v<decltype(container.end()), const void*>
+            constexpr span(C& container) noexcept requires(
+                std::is_convertible_v<decltype(container.begin()), void*> &&
+                std::is_convertible_v<decltype(container.end()), void*>
             ):
-                data((const void*)container.begin()),
-                cap((const void*)container.end())
+                data((char*)container.begin()),
+                cap((char*)container.end())
             {}
     };
 }

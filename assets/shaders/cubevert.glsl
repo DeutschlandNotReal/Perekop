@@ -1,11 +1,9 @@
 #version 430
-layout(location = 0) in mat3 i_rot;
-layout(location = 3) in vec3 i_ext;
-layout(location = 4) in vec3 i_pos;
-layout(location = 5) in vec4 i_col;
-
-uniform mat4 camera;
-out vec4 colour;
+uniform mat4 VP;
+uniform mat3 rot;
+uniform vec3 pos;
+uniform vec3 ext;
+uniform vec4 col;
 
 const int tris[36] = int[](
     0,4,2, 2,4,6,
@@ -16,10 +14,17 @@ const int tris[36] = int[](
     4,5,6, 5,7,6
 );
 
+out vec4 fcol;
+
 void main() {
     int i = tris[gl_VertexID];
-    vec3 corner = vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1) * 2.0 - 1.0;
+    vec3 corner = vec3(
+        i & 1, 
+        (i >> 1) & 1, 
+        (i >> 2) & 1
+    ) * 2.0 - 1.0;
 
-    gl_Position = camera * vec4(i_rot * (corner * i_ext) + i_pos, 1.0);
-    colour = i_col;
+    vec4 clip = (VP * vec4(rot * (corner * ext) + pos, 1.0));
+    gl_Position = clip;
+    fcol = col / (gl_VertexID * 0.05f + 1);
 }

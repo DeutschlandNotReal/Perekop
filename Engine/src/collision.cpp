@@ -1,7 +1,7 @@
 #include <PK/Core/array.hpp>
 #include <PK/Physics/collision.hpp>
 #include <PK/Physics/overlap.hpp>
-#include <PK/world.hpp>
+#include <PK/context.hpp>
 #include <PK/Math/extra.hpp>
 
 #define GLM_ENABLE_EXPERIMENTAL
@@ -10,24 +10,25 @@
 using namespace pk;
 using namespace pk::physics;
 
-constexpr float eps  = 1e-5f;
-constexpr float eps2 = eps * eps;
-constexpr float inf  = std::numeric_limits<float>::infinity();
+constexpr f32 eps  = 1e-5f;
+constexpr f32 eps2 = eps * eps;
+constexpr f32 inf  = std::numeric_limits<f32>::infinity();
 constexpr vec3 xaxis{1,0,0}, 
                yaxis{0,1,0},
                zaxis{0,0,1};
 
-float len2(vec3 v) noexcept { return dot(v, v); }
+f32 len2(vec3 v) noexcept { return dot(v, v); }
 
+/*
 overlapResult physics::getOverlap(const Body& bodyA, const Body& bodyB, AABB boundA, AABB boundB) noexcept {
 
     if (bodyA.shapeType == shapeType::precise || bodyB.shapeType == shapeType::precise) {
         return {};
     }
 
-    vec3 hA = boundA.getExtents(), hB = boundB.getExtents();
+    vec3 hA = boundA.getExtent(), hB = boundB.getExtent();
     if (bodyA.shapeType == shapeType::box && bodyB.shapeType == shapeType::box) {
-        pose disp = localspace(bodyA.pose, bodyB.pose);
+        pose disp = localspace(bodyA.pose, bodyB.t);
         mat3 R = (mat3) disp;
         vec3 l = normalize(R[0]), 
              r = normalize(R[1]), 
@@ -43,21 +44,21 @@ overlapResult physics::getOverlap(const Body& bodyA, const Body& bodyB, AABB bou
             {-l.y, l.x, 0}, {-r.y, r.x, 0}, {-u.y, u.x, 0}
         };
 
-        float minO{inf}; vec3 minaxis;
+        f32 minO{inf}; vec3 minaxis;
 
         mat3 tR = transpose(R);
-        for (uint i{0}; i < 15; i++) {
+        for (u32 i{0}; i < 15; i++) {
             vec3 axis{axes[i]};
-            float axisLength2 = dot(axis, axis);
+            f32 axisLength2 = dot(axis, axis);
             if (axisLength2 < eps2) continue;
             axis *= 1.f / sqrt(axisLength2);
 
             // cheeky analytical way rather than trying every Vertex for cube
-            float extOA = dot(hA, abs(axis));
-            float extOB = dot(hB, abs(tR * axis));
+            f32 extOA = dot(hA, abs(axis));
+            f32 extOB = dot(hB, abs(tR * axis));
 
-            float dst = glm::abs(dot(disp.pos, axis));
-            float overlap = (extOA + extOB) - dst;
+            f32 dst = glm::abs(dot(disp.pos, axis));
+            f32 overlap = (extOA + extOB) - dst;
 
             if (overlap < -eps) return {};
 
@@ -66,14 +67,14 @@ overlapResult physics::getOverlap(const Body& bodyA, const Body& bodyB, AABB bou
 
         return {worldspace(minaxis, bodyA.pose.rot), minO};
     } else if (bodyA.shapeType == shapeType::ball && bodyB.shapeType == shapeType::ball) {
-        float r0 = length(hA), r1 = length(hB);
+        f32 r0 = length(hA), r1 = length(hB);
 
         vec3 disp = (bodyA.pose - bodyB.pose).pos;
-        float r = r0 + r1;
-        float dst2 = dot(disp, disp);
+        f32 r = r0 + r1;
+        f32 dst2 = dot(disp, disp);
 
         if (dst2 > r * r + eps2) return {};
-        float dst = sqrt(dst2); 
+        f32 dst = sqrt(dst2); 
         vec3 axis = dst2 > eps2 ? disp / dst : xaxis;
 
         return {axis, r - dst};
@@ -89,16 +90,16 @@ overlapResult physics::getOverlap(const Body& bodyA, const Body& bodyB, AABB bou
             vec3 axes[4] = {xaxis, yaxis, zaxis, normalize(near)};
 
                 
-            float minO{inf};
+            f32 minO{inf};
             vec3 minaxis;
 
             
-            for (uint i{0}; i < 4; i++) {
+            for (u32 i{0}; i < 4; i++) {
                 vec3 axis = axes[i];
 
-                float extBox = dot(h, abs(axis));
-                float dst = dot(rel.pos, axis);
-                float overlap = (extBox + length(ballext.getExtents())) - glm::abs(dst);
+                f32 extBox = dot(h, abs(axis));
+                f32 dst = dot(rel.pos, axis);
+                f32 overlap = (extBox + length(ballext.getExtents())) - glm::abs(dst);
       
                 if (overlap < -eps) return {};
 
@@ -115,7 +116,7 @@ overlapResult physics::getOverlap(const Body& bodyA, const Body& bodyB, AABB bou
     }
 }
 
-void physics::collide(Body &A, Body &B, float) noexcept {
+void physics::collide(Body &A, Body &B, f32) noexcept {
     ModelHandle *MA = A.modelID.get();
     ModelHandle *MB = B.modelID.get();
 
@@ -124,13 +125,13 @@ void physics::collide(Body &A, Body &B, float) noexcept {
     overlapResult result = getOverlap(A, B, MA->bounds, MB->bounds);
     if (result.overlap < eps) return;
 
-    float invMassSum = A.iMass + B.iMass;
+    f32 invMassSum = A.iMass + B.iMass;
     if (invMassSum <= 0.f) return;
 
     vec3 centerDelta = B.pose.pos - A.pose.pos;
     vec3 n = len2(result.axis) > eps2 ? normalize(result.axis) : xaxis;
     
-    float penetration = pk::max(result.overlap - eps * 100.f, 0.f);
+    f32 penetration = pk::max(result.overlap - eps * 100.f, 0.f);
     vec3 correction = n * (.8f * penetration / invMassSum);
     A.pose -= correction * A.iMass;
     B.pose += correction * B.iMass;
@@ -150,10 +151,10 @@ void physics::collide(Body &A, Body &B, float) noexcept {
     vec3 velB = B.getVelAt(contactPos);
     vec3 relativeVel = velB - velA;
 
-    float normalVelocity = dot(relativeVel, n);
+    f32 normalVelocity = dot(relativeVel, n);
 
     if (normalVelocity < 0.f) {
-        float restitution = 0.1f; 
+        f32 restitution = 0.1f; 
 
         vec3 raCrossN = cross(rA, n);
         vec3 rbCrossN = cross(rB, n);
@@ -161,10 +162,10 @@ void physics::collide(Body &A, Body &B, float) noexcept {
         vec3 angularA = cross(invIA * raCrossN, rA);
         vec3 angularB = cross(invIB * rbCrossN, rB);
 
-        float denom = A.iMass + B.iMass + dot(angularA + angularB, n);
+        f32 denom = A.iMass + B.iMass + dot(angularA + angularB, n);
 
         if (denom > eps) {
-            float j = -(1.0f + restitution) * normalVelocity / denom;
+            f32 j = -(1.0f + restitution) * normalVelocity / denom;
             vec3 impulse = n * j;
 
             A.vel -= impulse * A.iMass;
@@ -175,3 +176,4 @@ void physics::collide(Body &A, Body &B, float) noexcept {
         }
     }
 }
+    */

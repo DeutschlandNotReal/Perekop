@@ -1,13 +1,14 @@
 #include <PK/Render/Camera.hpp>
 #include <PK/Render/window.hpp>
+#include <PK/context.hpp>
 using namespace pk;
 
-mat4 Camera::view() const noexcept { return pose.inverse(); }
+mat4 Camera::view() const noexcept { return t.inverse(); }
 
 mat4 Camera::projection() const noexcept {
-    float rdepth = -1.f / ( max - min );
-    float cotfov = 1.f / tfov;
-    vec2 size = Window::main.size();
+    f32 rdepth = -1.f / ( max - min );
+    f32 cotfov = 1.f / tfov;
+    vec2 size = Perekop::window.getSize();
     return {
         {cotfov * size.y / size.x, 0, 0, 0},
         {0, cotfov, 0, 0},
@@ -16,8 +17,9 @@ mat4 Camera::projection() const noexcept {
     };
 }
 
+/*
 vec3 pk::worldspace(vec3 v, const Camera& cam) noexcept {
-    float ztan = v.z * cam.tanFov();
+    f32 ztan = v.z * cam.tanFov();
     vec2 size = Window::main.size();
 
     v.x = (1.f - 2.f * v.x) * ztan * size.x / size.y;
@@ -28,7 +30,7 @@ vec3 pk::worldspace(vec3 v, const Camera& cam) noexcept {
 
 vec3 pk::localspace(vec3 v, const Camera& cam) noexcept {
     v = localspace(v, cam.pose);
-    float cotinvz = .5f / (v.z * -cam.tanFov());
+    f32 cotinvz = .5f / (v.z * -cam.tanFov());
     vec2 size = Window::main.size();
 
     v.x = .5f + v.x * cotinvz * size.y / size.x;
@@ -36,3 +38,4 @@ vec3 pk::localspace(vec3 v, const Camera& cam) noexcept {
 
     return -v;
 }
+    */

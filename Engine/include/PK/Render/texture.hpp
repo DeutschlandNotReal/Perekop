@@ -1,22 +1,22 @@
 #pragma once
-#include <filesystem>
 #include "./glresource.hpp"
+#include <PK/Math/transform.hpp>
+
+#include <filesystem>
 
 namespace pk{
     class Texture : public glResource<Texture> {
-        int w{0}, h{0};
-
+        ivec2 size{0};
+    
         public:
             Texture() = default;
             Texture(const std::filesystem::path&) noexcept;
 
-            int getWidth() const noexcept { return w; }
-            int getHeight() const noexcept { return h; }
-
+            ivec2 getSize() const noexcept { return size; }
+            
             void allocate(
-                int width,
-                int height,
-                uint internalFormat
+                ivec2 dimension,
+                u32  format
             );
     };
 }

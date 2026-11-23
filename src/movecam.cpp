@@ -1,111 +1,59 @@
 #include <PK/Render/window.hpp>
-#include <PK/Physics/Body.hpp>
+#include <PK/Physics/body.hpp>
 #include <PK/tick.hpp>
+#include <PK/Math/format.hpp>
 
 #include "./movecam.hpp"
 using namespace pk;
 
-constexpr float maxpitch{radians(85.f)};
+constexpr f32 maxpitch{radians(85.f)};
 
-void PKG::MovableCamera::connect() noexcept{
-    rel = pose;
-    vec3 euler = rel.eulerAngles();
+void PKG::MovableCamera::connect(Window& win) noexcept{
+    win.camera = this;
+    this->win = &win;
+    vec3 euler = t.getEulerAngles();
     pitch = euler.x; yaw = euler.y;
 
-    Window::main.onMouseDown.bind([](MouseKey button){
-        if (button == MouseKey::right) Window::main.setMouseLocked(true);
+    win.mouse.onPress.bind([&](Mouse::Key key){
+        if (key == Mouse::Key::right) win.mouse.lock();
     });
 
 
-    Window::main.onMouseUp.bind([](MouseKey button){
-        if (button == MouseKey::right) Window::main.setMouseLocked(false);
+    win.mouse.onRelease.bind([&](Mouse::Key key){
+        if (key == Mouse::Key::right) win.mouse.unlock();
     }); 
 
-    Window::main.onMouseScroll.bind([&](auto x){
-        rel += worldspace(vec3{0, 0, -x}, rel.rot);
+    win.mouse.onScroll.bind([&](auto x){
+        t += t.localvec({0, 0, -x});
     });
 
-    Window::main.onMouseMove.bind([&](vec2 delta){
-        if (!Window::main.held(MouseKey::right)) return;
+    win.mouse.onMove.bind([&](vec2 delta){
+        if (!win.mouse.held(Mouse::Key::right)) return;
 
-        vec2 size = Window::main.size();
+        vec2 size = win.getSize();
         if (size.x <= 0.f || size.y <= 0.f) return;
 
         delta /= size;
-        float rfov = radians(fov());
-        float yfov = rfov * size.x / size.y;
+        f32 rfov = radians(fov());
+        f32 yfov = rfov * size.x / size.y;
 
         pitch = clamp(pitch - delta.y * yfov, -maxpitch, maxpitch);
         yaw -= delta.x * rfov;
     });
-
 }
 
-void PKG::MovableCamera::step(float dt) noexcept {
+void PKG::MovableCamera::step(f32 dt) noexcept {
+    if (!win) return;
     vec3 delta{0};
 
-    if (Window::main.held('S')) delta += vec3{0,0,1};
-    if (Window::main.held('W')) delta -= vec3{0,0,1};
-    if (Window::main.held('D')) delta += vec3{1,0,0};
-    if (Window::main.held('A')) delta -= vec3{1,0,0};
-    if (Window::main.held('E')) delta += vec3{0,1,0};
-    if (Window::main.held('Q')) delta -= vec3{0,1,0};
+    Input& input = win->input;
+    if (input.held('S')) delta += vec3{0,0,1};
+    if (input.held('W')) delta -= vec3{0,0,1};
+    if (input.held('D')) delta += vec3{1,0,0};
+    if (input.held('A')) delta -= vec3{1,0,0};
+    if (input.held('E')) delta += vec3{0,1,0};
+    if (input.held('Q')) delta -= vec3{0,1,0};
 
-    pk::pose target;
-    bool hasTarget = false;
-
-    if (follow) {
-        Model* model = follow.get();
-        if (!model) { 
-            follow = nullid; 
-        } else {
-            target = model->pose;
-            hasTarget = true;
-        }
-    }
-
-    if (type == Type::direct || !hasTarget)
-        rel += worldspace(delta * dt * 15.f, pose.rot);
-    else
-        rel += worldspace(delta * dt * 15.f, rel.rot);
-
-    bool followsTarget = hasTarget && type != Type::direct;
-    vec3 worldPos = followsTarget
-        ? worldspace(rel.pos, target)
-        : rel.pos;
-    vec3 up{0, 1, 0};
-    if (followsTarget) {
-        vec3 g = getWeight(worldPos);
-        if (dot(g, g) != 0) up = normalize(-g);
-        up = localspace(up, target.rot);
-    }
-
-    rel = pose::fromEuler(rel.pos, {pitch, yaw, 0});
-    rel = pose::lookAlong(rel.pos, rel.forward(), up);
-    rel.rot = normalize(rel.rot);
-
-    pk::pose desired = followsTarget
-        ? worldspace(rel, target)
-        : rel;
-
-    if (type == Type::follow && hasTarget)
-        pose = pose::slerp(pose, desired, 1.f - exp(-8.f * dt));
-    else
-        pose = desired;
+    if (dot(delta, delta) > 0.f) success(std::format("Cam moved {:.2f}", delta));
+    t += t.localvec({delta * dt * 15.f});
 };
-
-void PKG::MovableCamera::target(ModelHandle &tar) noexcept {
-    follow = tar.getID();
-    if (type != Type::direct) {
-        rel = localspace(pose, tar.pose);
-        vec3 euler = rel.eulerAngles();
-        pitch = euler.x; yaw = euler.y;
-    }
-}
-
-void PKG::MovableCamera::target() noexcept {
-    follow = nullid;
-    rel = pose;
-    vec3 euler = rel.eulerAngles();
-    pitch = euler.x; yaw = euler.y;
-}

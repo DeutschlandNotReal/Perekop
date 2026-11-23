@@ -1,8 +1,9 @@
 #pragma once
-#include <PK/Math/pose.hpp>
+#include "./texture.hpp"
+#include <PK/Math/transform.hpp>
+
 #include <filesystem>
 #include <initializer_list>
-#include <PK/Render/Resources/texture.hpp>
 #include <source_location>
 
 namespace pk {
@@ -12,10 +13,10 @@ namespace pk {
     };
 
     class ShaderStage {
-        friend struct Renderer;
+        friend class Scene;
         friend class shader;
 
-        uint index{0};
+        u32 index{0};
 
         public:
             ShaderStage(ShaderType type, const std::filesystem::path&) noexcept;
@@ -27,37 +28,37 @@ namespace pk {
     };
 
     class Shader {
-        friend struct Renderer;
-        uint index{0};
+        friend struct Scene;
+        u32 index{0};
         
         public:
             class uniform {
+                friend class Scene;
                 friend Shader;
-                friend struct Renderer;
 
-                uint program{0}, index{0};
+                u32 program{0}, index{0};
 
-                uniform(uint program, std::string_view name, std::source_location loc = std::source_location::current()) noexcept;
+                uniform(u32 program, std::string_view name, std::source_location loc = std::source_location::current()) noexcept;
             
                 public:
-                    int   operator=(int)   noexcept;
-                    float operator=(float) noexcept;
+                    i32   operator=(i32)   noexcept;
+                    f32 operator=(f32) noexcept;
                     vec2  operator=(vec2)  noexcept;
                     vec3  operator=(vec3)  noexcept;
                     vec4  operator=(vec4)  noexcept;
                     mat3  operator=(mat3)  noexcept;
                     mat4  operator=(mat4)  noexcept;
 
-                    uint getIndex() const noexcept {
+                    u32 getIndex() const noexcept {
                         return index;
                     }
             };
 
-            Shader() noexcept = default;
+            Shader() = default;
             Shader(std::initializer_list<ShaderStage> stages) noexcept;
 
             void use() const noexcept;
             uniform getUniform(std::string_view name, std::source_location loc = std::source_location::current()) const noexcept;
-            void setTexture(std::string_view name, uint slot, glRefference<Texture>) noexcept;
+            void setTexture(std::string_view name, u32 slot, glRefference<Texture>) noexcept;
     };
 }

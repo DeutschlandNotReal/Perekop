@@ -1,22 +1,23 @@
 #pragma once
-#include <PK/Math//typedef.hpp>
+#include <PK/Math/number.hpp>
 
 namespace pk {
     template <typename T> class glRefference {
         protected:
-            uint index{0};
+            u32 index{0};
         
         public:
-            uint getIndex() const noexcept { return index; }
+            u32 getIndex() const noexcept { return index; }
     };
 
     template <typename T> class glResource : public glRefference<T>{
+        friend class Scene;
         protected:
             using glRefference<T>::index;
             
         public:
             static T create();
-            glResource() noexcept = default;
+            glResource() = default;
 
             glResource(const glResource&) = delete;
             glResource& operator=(const glResource&) = delete;

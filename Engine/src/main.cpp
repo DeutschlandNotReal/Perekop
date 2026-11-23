@@ -4,7 +4,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 
 #include <PK/tick.hpp>
-#include <PK/world.hpp>
+#include <PK/context.hpp>
 #include <PK/Util/file.hpp>
 #include <PK/Render/Mesh.hpp>
 #include <PK/Render/window.hpp>
@@ -16,7 +16,6 @@
 #include <glfw/glfw3.h>
 
 using namespace pk;
-using namespace Perekop;
 
 void init() {
     glfwInit();
@@ -24,52 +23,59 @@ void init() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    Window::main.create(720, 480, "Perekop");
-    glfwMakeContextCurrent(Window::main);
+    Perekop::window = Window::create(720, 480, "Perekop");
+    glfwMakeContextCurrent(Perekop::window);
     gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
     glfwSwapInterval(1);
 
-    Window::main.show();
-    initRender();
-    initDrawer();
+    Perekop::scene = Scene::create();
+    Perekop::scene.window = &Perekop::window;
 
-    Window::main.onRefresh.bind(stepDrawer);
+    Perekop::window.show();;
+    Perekop::initRender();
+    Perekop::initDrawer();
+
+    Perekop::window.onRefresh.bind(Perekop::stepDrawer);
     Perekop::onInit();
 }
 
-int main() {
+i32 main() {
     init();
 
-    time::Tracker<float, 4> timer;
-    constexpr int maxSteps{4};
-    float dt = 1.f / fps;
+    time::Tracker<f32, 4> timer;
+    constexpr i32 maxSteps{4};
+    f32 dt = 1.f / Perekop::fps;
 
     timer.begin();
-    while (!Window::main.closing()) {
+    while (!Perekop::window.closing()) {
         if (timer.elapsed() >= dt) {     
             glfwPollEvents();
-            float fdt = timer.delta();
+            f32 fdt = timer.delta();
 
-            int ticks = pk::min((int)(fdt / dt), maxSteps);
+            i32 ticks = pk::min((i32)(fdt / dt), maxSteps);
         
             Perekop::ModelBVH.construct({
                 ModelHandle::items.begin(), 
                 ModelHandle::items.end()
             });
 
-            for (int i{0}; i < ticks; ++i) {
+            for (i32 i{0}; i < ticks; ++i) {
                 Perekop::stepPhysics(dt);
                 Perekop::onStep(dt);
             }
 
-            stepDrawer();
+            Perekop::stepDrawer();
         };
 
         time::sleepms(1);
     }
 
     Perekop::onExit(); 
-    Window::main.exit();
+    Perekop::window.exit();
     glfwTerminate();
     return 0;
+}
+
+const ModelBVH& Perekop::getModelBVH() noexcept {
+    return Perekop::ModelBVH;
 }

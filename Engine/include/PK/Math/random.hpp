@@ -1,6 +1,6 @@
 #pragma once
 #include <random>
-#include <PK/Math/pose.hpp>
+#include <PK/Math/transform.hpp>
 
 namespace pk {
     using RNG = std::mt19937;
@@ -10,10 +10,10 @@ namespace pk {
         return distribution(a, b)(rng);
     };
 
-    template <int n, typename T, typename distribution = std::uniform_real_distribution<T>>
+    template <i32 n, typename T, typename distribution = std::uniform_real_distribution<T>>
     vec<n, T> randomvec(RNG &rng, vec<n, T> a, vec<n, T> b) noexcept {
         vec<n, T> res;
-        for (int i{0}; i<n; i++) res[i] = randomval<T, distribution>(rng, a[i], b[i]);
+        for (i32 i{0}; i<n; i++) res[i] = randomval<T, distribution>(rng, a[i], b[i]);
 
         return res;
     }

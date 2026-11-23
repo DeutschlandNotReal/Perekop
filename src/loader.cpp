@@ -1,5 +1,5 @@
 #include "./loader.hpp"
-#include <PK/world.hpp>
+#include <PK/context.hpp>
 
 using namespace pk;
 
@@ -12,12 +12,12 @@ void PKG::ImportPlacement(
         if (info.type != MeshImporter::Data::MeshType) return;
 
         Mesh& datamesh = *info.meshdata.ptr;
-        pose pose = info.meshdata.pose;
+        Transform t = info.meshdata.t;
 
         MeshHandle& mesh = MeshHandle::create(std::move(datamesh));
         namer(mesh, info.name);
         
-        Model model{.meshID = mesh.getID(), .pose = pose, .scale = vec3{1.f}, .bounds = mesh.bounds};
+        Model model{.meshID = mesh.getID(), .t = t, .scale = vec3{1.f}, .bounds = mesh.bounds};
 
         out.push(std::move(model));
     });

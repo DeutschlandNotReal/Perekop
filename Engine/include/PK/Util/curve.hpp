@@ -1,5 +1,4 @@
 #pragma once
-
 #include <PK/Math/extra.hpp>
 #include <PK/Math/typedef.hpp>
 #include <PK/Core/vector.hpp>
@@ -12,10 +11,10 @@
 namespace pk {
     template <typename T> class Curve {
         public:
-            float min{std::numeric_limits<float>::infinity()}, max{-min};
+            f32 min{std::numeric_limits<f32>::infinity()}, max{-min};
 
             struct CurveEntry {
-                T x; float t;
+                T x; f32 t;
                 bool operator>(CurveEntry b) noexcept { return t > b.t; }
             };
 
@@ -34,10 +33,10 @@ namespace pk {
                 insertsort<CurveEntry>(sortedValues);
             }
 
-            T operator[](float t) const noexcept {
+            T operator[](f32 t) const noexcept {
                 t = std::clamp(t, min, max);
 
-                uint l{0}, h{values.size()}, x{h>>1};
+                u32 l{0}, h{values.size()}, x{h>>1};
 
                 while (l != x) {
                     if (values[x].t < t) 
@@ -49,7 +48,7 @@ namespace pk {
                 if (x >= values.size() - 1) return values.back().x;
 
                 auto& va = values[x]; auto &vb = values[x+1];
-                float alpha = (t-va.t) / (vb.t-va.t);
+                f32 alpha = (t-va.t) / (vb.t-va.t);
 
                 return va.x + (vb.x - va.x) * alpha;
             }

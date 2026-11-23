@@ -15,8 +15,6 @@ namespace pk {
     };
 
     class Buffer : public glResource<Buffer> {
-        friend struct Renderer;
-   
         public:
             void upload(BufferTar, BufferUse, span<> data) noexcept;
     };

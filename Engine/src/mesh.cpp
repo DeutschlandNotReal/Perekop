@@ -23,7 +23,7 @@ void Mesh::synctraits() noexcept {
         vec3 l, h;
         l = h  = vtx[0].pos;
 
-        for (uint vid{1}; vid < vtx.size(); vid++) {
+        for (u32 vid{1}; vid < vtx.size(); vid++) {
             vec3 p = vtx[vid].pos;
             l = min(l, p);
             h = max(h, p);

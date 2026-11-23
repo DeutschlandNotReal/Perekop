@@ -1,28 +1,30 @@
-
 #pragma once
-#include <PK/Math/pose.hpp>
-#include <PK/Physics/AABB.hpp>
+#include "./model.hpp"
+#include "./ray.hpp"
+#include "./AABB.hpp"
 #include <PK/Core/vector.hpp>
 #include <PK/Core/array.hpp>
-#include <PK/Physics/model.hpp>
-#include <PK/Physics/ray.hpp>
  
 namespace pk {
     class ModelBVH {
         public:
             struct node {
                 AABB bounds;
-                int 
+                i32 
                     leaf: 1,
                     lhs:  31,
                     rhs:  31;
             };
 
-            struct rayresult { ModelID hit; vec3 pos; float dst; };
+            struct rayresult { 
+                ModelID hit; 
+                vec3 pos; 
+                f32 dst; 
+            };
 
             class iterator {
                 ModelBVH* bvh;
-                array<int, 50> nodestack; int nodeptr{0};
+                array<i32, 50> nodestack; i32 nodeptr{0};
 
                 public:
                     iterator(ModelBVH*) noexcept;
@@ -47,6 +49,11 @@ namespace pk {
 
             void construct(span<ModelHandle> handles);
             void clear() noexcept;
+            
+            const span<item> getNodeItems(u32 nid) const noexcept {
+                const node& node = nodes[nid];
+                return node.leaf ? span<item>{} : span<item>{&items[node.rhs], &items[node.lhs]};
+            }
             
             const span<node> getNodes() const noexcept { return nodes; }
             span<ModelID>    query(AABB bounds) const noexcept;

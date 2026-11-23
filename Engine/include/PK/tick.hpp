@@ -1,10 +1,11 @@
 #pragma once
+#include <PK/Math/number.hpp>
 
 namespace Perekop {
-    inline float fps{240};
+    inline f32 fps{240};
 
     void onInit();
-    void onStep(float dt);
+    void onStep(f32 dt);
     void onRender();
     void onExit();
 }

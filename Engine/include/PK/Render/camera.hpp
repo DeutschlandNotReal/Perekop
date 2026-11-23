@@ -1,24 +1,20 @@
 #pragma once
-
-#include <PK/math/pose.hpp>
 #include <PK/Physics/AABB.hpp>
 
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace pk {
     class Camera {
-        friend vec3 worldspace(vec3, const Camera&) noexcept;
-        friend vec3 localspace(vec3, const Camera&) noexcept;
-
-        float tfov, degfov;
+        protected:
+            f32 tfov, degfov;
         public:
-            pose pose;
-            float min{.1f}, max{2000.f};
+            Transform t;
+            f32 min{.1f}, max{2000.f};
   
-            float fov() const noexcept { return degfov; }
-            float tanFov() const noexcept { return tfov; }
+            f32 fov() const noexcept { return degfov; }
+            f32 tanFov() const noexcept { return tfov; }
  
-            void fov(float newfov) noexcept {
+            void fov(f32 newfov) noexcept {
                 tfov = tan(radians((degfov = newfov) * .5f));
             }
 
@@ -26,9 +22,9 @@ namespace pk {
 
             mat4 view() const noexcept;
             mat4 projection() const noexcept;
- 
-    };
+            mat4 VP() const noexcept { return projection() * view(); }
 
-    vec3 worldspace(vec3, const Camera& space) noexcept;
-    vec3 localspace(vec3, const Camera& space) noexcept;
+            vec3 worldpnt(vec3 clip) const noexcept;
+            vec3 localpnt(vec3) const noexcept; 
+    };
 }

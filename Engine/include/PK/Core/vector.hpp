@@ -1,6 +1,5 @@
 #pragma once
-
-#include <PK/Core/span.hpp>
+#include "./span.hpp"
 #include <PK/Math/extra.hpp>
 
 #include <cstddef>
@@ -9,10 +8,9 @@
 
 namespace pk {
     template <typename T> class vector {
-        T* data{nullptr};
-        uint cur{0}, cap{0};
-    
-        constexpr void resize(uint newcap) {
+        T* data{nullptr}; u32 cur{0}, cap{0};
+  
+        constexpr void resize(u32 newcap) {
             T* newdata = pk::alloc<T>(newcap);
 
             [[likely]] if (data) {
@@ -24,16 +22,16 @@ namespace pk {
             data = newdata;
         }
 
-        constexpr uint nextsize() const noexcept { return (cap * 3 >> 1) + 1; }
+        constexpr u32 nextsize() const noexcept { return (cap * 3 >> 1) + 1; }
 
         constexpr void grow() {
             [[unlikely]] if (full()) resize(nextsize());
         }
 
         public:
-            constexpr vector() noexcept = default;
+            constexpr vector() = default;
 
-            constexpr vector(uint len): 
+            constexpr vector(u32 len): 
                 data(pk::alloc<T>(len)), cap(len), cur(0) 
             {}
 
@@ -44,9 +42,9 @@ namespace pk {
             }
 
             constexpr vector(vector &&b) noexcept:
-                data(exchange(b.data, nullptr)),
-                cap(exchange(b.cap, 0)),
-                cur(exchange(b.cur, 0))
+                data(pk::exchange(b.data, nullptr)),
+                cap(pk::exchange(b.cap, 0)),
+                cur(pk::exchange(b.cur, 0))
             {}
 
             constexpr vector(const span<T> items) { push(items); } 
@@ -55,7 +53,7 @@ namespace pk {
             constexpr explicit operator bool() const noexcept { return data != nullptr; }
             constexpr bool operator!()         const noexcept { return data == nullptr; }
 
-            constexpr auto& operator[](this auto&& v, uint i) noexcept { return v.data[i]; }
+            constexpr auto& operator[](this auto&& v, u32 i) noexcept { return v.data[i]; }
   
             constexpr auto* begin(this auto&& v) noexcept { return v.data; }
             constexpr auto* end(this auto&& v) noexcept { return v.data + v.cur; }
@@ -65,9 +63,9 @@ namespace pk {
             constexpr bool empty() const noexcept { return cur == 0; }
             constexpr bool full()  const noexcept { return cap == cur; }
             
-            constexpr uint size()     const noexcept { return cur; }
-            constexpr uint capacity() const noexcept { return cap; }
-            constexpr uint bytesize() const noexcept { return size() * sizeof(T); }
+            constexpr u32 size()     const noexcept { return cur; }
+            constexpr u32 capacity() const noexcept { return cap; }
+            constexpr u32 bytesize() const noexcept { return size() * sizeof(T); }
 
             constexpr bool owns(T* ptr) const noexcept { return (size_t)ptr - (size_t)data < bytesize(); }
 
@@ -119,7 +117,7 @@ namespace pk {
                 pk::move(dst, data + --cur);
             }
 
-            constexpr void reserve(uint newcap) {
+            constexpr void reserve(u32 newcap) {
                 if (newcap > capacity()) resize(newcap);
             }
 
@@ -144,7 +142,7 @@ namespace pk {
                     grow(); 
 
                 T* first = end();
-                for (uint i{0}; i < items.size(); i++) std::construct_at(first+i, items[i]);
+                for (u32 i{0}; i < items.size(); i++) std::construct_at(first+i, items[i]);
                 cur += items.size();
 
                 return *first;
@@ -154,7 +152,7 @@ namespace pk {
                 return push(span<T>{(T*)items.begin(), (T*)items.end()});
             }
 
-            constexpr void shift(uint i, uint n) {
+            constexpr void shift(u32 i, u32 n) {
                 if (size() + n > capacity()) resize(size() + n);
                 pk::rshift(data + i, data + cur, n);
                 cur += n;

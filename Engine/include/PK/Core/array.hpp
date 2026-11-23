@@ -1,13 +1,12 @@
 #pragma once
-
-#include <PK/Core/memory.hpp>
+#include "./memory.hpp"
 
 namespace pk {
     template <typename T, unsigned n = 0> 
     class array {
         T data[n];
         public:
-            constexpr array() noexcept = default;
+            constexpr array() = default;
             constexpr array(const T (&src)[n]) noexcept {
                 pk::copy(data, src, n);
             }
@@ -17,9 +16,9 @@ namespace pk {
                 data{static_cast<T>(args)...} 
             {}
 
-            template <uint... ns>
+            template <u32... ns>
             constexpr array(const array<T, ns>&... subarrays) requires((... + ns) <= n) {
-                uint i = 0;
+                u32 i = 0;
                 ([this, &i](const auto& sub){ 
                     pk::copy(data + i, sub.begin(), sub.size()); i+= sub.size(); 
                 }(subarrays), ...);
@@ -27,26 +26,26 @@ namespace pk {
 
             constexpr auto* begin(this auto&& a) noexcept { return a.data; }
             constexpr auto* end(this auto&& a) noexcept { return a.data + n; }
-            constexpr auto& operator[](this auto&& a, uint i) noexcept { return a.data[i]; }
+            constexpr auto& operator[](this auto&& a, u32 i) noexcept { return a.data[i]; }
 
-            constexpr uint size() const noexcept { return n; }
+            constexpr u32 size() const noexcept { return n; }
     };
 
     template <typename T>
     class array<T, 0> {
         T* data{nullptr};
-        uint n{0};
+        u32 n{0};
 
         public:
-            constexpr array() noexcept = default;
+            constexpr array() = default;
 
-            constexpr array(uint n) noexcept: 
+            constexpr array(u32 n) noexcept: 
                 n(n),
                 data(pk::alloc<T>(n))
             {
                 if constexpr (std::is_trivial_v<T>) {
                     std::memset(data, 0, n * sizeof(T));
-                } else for (uint i{0}; i < n; i++)
+                } else for (u32 i{0}; i < n; i++)
                     data[i] = T();
             }
 
@@ -58,9 +57,9 @@ namespace pk {
 
             constexpr auto* begin(this auto&& a) noexcept { return a.data; }
             constexpr auto* end(this auto&& a) noexcept { return a.data + a.len; }
-            constexpr auto& operator[](this auto&& a, uint i) noexcept { return a.data[i]; }
+            constexpr auto& operator[](this auto&& a, u32 i) noexcept { return a.data[i]; }
 
-            constexpr uint size() const noexcept { return n; }
+            constexpr u32 size() const noexcept { return n; }
 
             constexpr void clear() noexcept {
                 if (std::is_trivially_destructible_v<T>) {
@@ -105,14 +104,15 @@ namespace pk {
                 pk::copy(data, val.begin(), val.size());
             }
 
-            constexpr void dealloc() noexcept {
+            constexpr void free() noexcept {
                 if (data) {
                     clear();
                     pk::free(data);
-                    n = 0; data = nullptr;
                 }
+                
+                n = 0; data = nullptr;
             }
             
-            ~array() { dealloc(); }
+            ~array() noexcept { this->free(); }
     };
 }

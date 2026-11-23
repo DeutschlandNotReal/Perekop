@@ -1,6 +1,6 @@
 #pragma once
 #include <format>
-#include <PK/Math/pose.hpp>
+#include <PK/Math/transform.hpp>
 
 template<length_t L, typename T, qualifier Q>
 struct std::formatter<vec<L, T, Q>> : std::formatter<T> {

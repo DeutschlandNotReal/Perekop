@@ -1,67 +1,83 @@
 #pragma once
-#include <PK/Math/pose.hpp>
+#include "./camera.hpp"
 #include <PK/Util/events.hpp>
-#include <PK/Render/Camera.hpp>
 
-#include <functional>
-#include <string_view>
 #include <filesystem>
 
 struct GLFWwindow;
 
 namespace pk {
-    enum class MouseKey { left = 0, right, middle };
+    class Window;
 
-    class Window {
-        GLFWwindow* handle{nullptr};
+    class Mouse {
+        friend Window;
+        Window* win;
+        Mouse(Window* win) noexcept: win(win) {}
 
-        vec2 lmpos  {0.f}; // last mouse position
-        bool nomove {false};
+        vec2 mousepos{0.f};
+        bool skipmove{false};
+        public:
+            enum class Key { left = 0, right, middle };
+            Event<vec2>  onMove;
+            Event<Key>   onPress;
+            Event<Key>   onRelease;
+            Event<f32> onScroll;
+            bool held(Key key) const noexcept;
+
+            vec2 getPos() const noexcept;
+            void setPos(vec2) noexcept;
+
+            void lock() noexcept;
+            void unlock() noexcept;
+            bool isLocked() const noexcept;
+            Mouse(Mouse&&) noexcept = default;
+            Mouse& operator=(Mouse&&) noexcept = default;
+    };
+
+    class Input {
+        friend Window;
+        Window* win;
+        Input(Window* win) noexcept: win(win) {}
 
         public:
-            Event<vec2>     onMouseMove;
-            Event<float>    onMouseScroll;
-            Event<MouseKey> onMouseDown;
-            Event<MouseKey> onMouseUp;
-            Event<int>      onKeyDown;
-            Event<int>      onKeyUp;
-            Event<>         onRefresh;
-            Event<vec2>     onResize;
+            Event<i32> onPress;
+            Event<i32> onRelease;
+            bool held(i32 key) const noexcept;
+            Input(Input&&) noexcept = default;
+            Input& operator=(Input&&) noexcept = default;
+    };
+
+    class Window {
+        GLFWwindow* handle;
+
+        public:
+            Input input = this;
+            Mouse mouse = this;
+
+            Event<>      onRefresh;
+            Event<vec2>  onResize;
 
             Window() = default;
             Window(const Window&) = delete;
             Window& operator=(const Window&) = delete;
-            ~Window() noexcept;
+            Window(Window&&) noexcept;
+            Window& operator=(Window&&) noexcept; 
 
             operator GLFWwindow*() const noexcept { return handle; }
-
             Camera* camera{nullptr};
-    
-            void mousePos(vec2) noexcept;
-            vec2 mousePos()     const noexcept;
-            pose mousePose()    const noexcept;
-
-            bool held(int key) const noexcept;
-            bool held(MouseKey key) const noexcept;
-
-            void setMouseLocked(bool) noexcept;
-            bool isMouseLocked() const noexcept;
-
-            bool create(int width, int height, const char* title) noexcept;
+            static Window create(i32 width, i32 height, const char* title) noexcept;
 
             void setTitle(std::string_view) noexcept;
             bool setIcon(const std::filesystem::path&) noexcept;
-            void setSize(vec2) noexcept;
             void maximize() noexcept;
             void minimize() noexcept;
-            vec2 size() const noexcept;
+            
+            void setSize(ivec2) noexcept;
+            ivec2 getSize() const noexcept;
+
             void exit() noexcept;
             void show() noexcept;
             bool closing() const noexcept;
-            void makeContextCurrent() noexcept;
-
-            static Window main;
+            void makeFocus() noexcept;
     };
-
-    inline constinit Window Window::main;
 }

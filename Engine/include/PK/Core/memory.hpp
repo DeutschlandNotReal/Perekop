@@ -1,8 +1,6 @@
 #pragma once
+#include <PK/Math/number.hpp>
 
-#include <PK/Math/typedef.hpp>
-
-#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <new>
@@ -31,7 +29,7 @@ namespace pk {
     }
 
     template <typename T = char>
-    [[nodiscard]] T* alloc(uint n) {
+    [[nodiscard]] T* alloc(u32 n) {
         return static_cast<T*>(::operator new(sizeof(T) * n, std::align_val_t(alignof(T))));
     }
 
@@ -45,18 +43,18 @@ namespace pk {
         std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>;
 
     template <typename T>
-    constexpr void copy(T* dst, const T* src, uint n = 1) {
+    constexpr void copy(T* dst, const T* src, u32 n = 1) {
         if constexpr (std::is_trivially_copyable_v<T>) {
             if (!std::is_constant_evaluated()) {
                 if (n) std::memcpy(dst, src, n * sizeof(T));
                 return;
             }
         }
-        for (uint i{0}; i < n; ++i) std::construct_at(dst + i, src[i]);
+        for (u32 i{0}; i < n; ++i) std::construct_at(dst + i, src[i]);
     }
 
     template <typename T>
-    constexpr void move(T* dst, T* src, uint n) {
+    constexpr void move(T* dst, T* src, u32 n) {
         if constexpr (relocatable<T>) {
             if (!std::is_constant_evaluated()) {
                 if (n) std::memmove(dst, src, n * sizeof(T));
@@ -66,13 +64,13 @@ namespace pk {
         if (dst == src) return;
 
         if (dst < src)
-            for (uint i{0}; i < n; ++i) pk::move(dst + i, src + i);
+            for (u32 i{0}; i < n; ++i) pk::move(dst + i, src + i);
         else
-            for (uint i{n}; i-- > 0;) pk::move(dst + i, src + i);
+            for (u32 i{n}; i-- > 0;) pk::move(dst + i, src + i);
     }
 
     template <typename T>
-    constexpr void rshift(T* src, T* end, uint n) {
-        pk::move(src + n, src, uint(end - src));
+    constexpr void rshift(T* src, T* end, u32 n) {
+        pk::move(src + n, src, u32(end - src));
     }
 }

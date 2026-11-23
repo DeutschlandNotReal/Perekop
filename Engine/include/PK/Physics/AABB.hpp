@@ -1,11 +1,12 @@
 #pragma once
-#include <PK/Math/pose.hpp>
+#include <PK/Math/transform.hpp>
+#include "./ray.hpp"
 
 namespace pk {
     struct AABB {
         vec3 min{0}, max{0};
 
-        static constexpr AABB fromExtents(vec3 centre, vec3 ext) noexcept {
+        static constexpr AABB fromExtent(vec3 centre, vec3 ext) noexcept {
             return {.min = centre-ext, .max = centre+ext};
         }
 
@@ -13,34 +14,69 @@ namespace pk {
             return {.min = centre, .max = centre};
         }
 
-        static constexpr AABB combine(AABB i, AABB j) noexcept {
+        static constexpr AABB merge(AABB i, AABB j) noexcept {
             return {.min = glm::min(i.min, j.min), .max = glm::max(i.max, j.max)};
         }
 
-        static constexpr AABB overlap(AABB i, AABB j) noexcept {
+        static constexpr AABB clip(AABB i, AABB j) noexcept {
             return {
                 .min = glm::max(i.min, j.min), 
                 .max = glm::min(i.max, j.max)
             };
         }
 
-        bool occupies(vec3 p) const noexcept {
-            return 
-                max.x >= p.x && p.x >= min.x &&
-                max.y >= p.y && p.y >= min.y &&
-                max.z >= p.z && p.z >= min.z;
-        }
-        
-        bool intersects(const AABB& other) const noexcept {
-            return 
-                min.x <= other.max.x && max.x >= other.min.x &&
-                min.y <= other.max.y && max.y >= other.min.y &&
-                min.z <= other.max.z && max.z >= other.min.z;
+        constexpr bool intersects(AABB j) const noexcept {
+            return
+                max.x >= j.min.x && min.x <= j.max.x &&
+                max.y >= j.min.y && min.y <= j.max.y &&
+                max.z >= j.min.z && min.z <= j.max.z;
         }
 
-        float volume() const noexcept { return (max.x - min.x) * (max.y - min.y) * (max.z - min.z); }
+        constexpr bool intersects(vec3 p) const noexcept {
+            return intersects(AABB::fromPoint(p));
+        }
 
-        vec3 getExtents() const noexcept { return .5f * (max-min); }
-        vec3 getCentre() const noexcept { return .5f * (min+max); }
+        constexpr f32 volume() const noexcept { 
+            return (max.x - min.x) * (max.y - min.y) * (max.z - min.z);
+        }
+
+        constexpr vec3 getExtent() const noexcept { return .5f * (max-min); }
+        constexpr vec3 getCentre() const noexcept { return .5f * (min+max); }
+
+        constexpr AABB transform(Transform space, vec3 scale = vec3{1.f}) const noexcept {
+            vec3 ext{getExtent()}, cen(getCentre());
+
+            mat3 R = space;
+            ext = abs(R * ext);
+            cen = R * cen;
+
+            return AABB::fromExtent(cen, ext);
+        }
+
+        constexpr float raycast(const ray &R) const noexcept {
+            return raycast(R, rcp(R.dir));
+        }
+
+        constexpr float raycast(const ray &R, vec3 invdir) const noexcept {
+            f32 enter{-1e38f}, exit{-enter};
+ 
+            for (u32 axis{0}; axis<3; ++axis) {
+                if (R.dir[axis] == 0.f) {
+                    if (R.pos[axis] < min[axis] || R.pos[axis] > max[axis]) 
+                        return -1.f;
+                    else continue;
+                }
+
+                f32 t0 = (min[axis] - R.pos[axis]) * invdir[axis];
+                f32 t1 = (max[axis] - R.pos[axis]) * invdir[axis];
+
+                enter = glm::max(enter, glm::min(t0, t1));
+                exit  = glm::min(exit,  glm::max(t0, t1));
+
+                if (enter > exit) return -1.f;
+            }
+
+            return enter;
+        }
     };
 }

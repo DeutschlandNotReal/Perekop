@@ -1,7 +1,7 @@
 #version 430
-in vec4 colour;
 out vec4 fragColor;
+in vec4 fcol;
 
 void main() {
-    fragColor = colour;
+    fragColor = fcol;
 }

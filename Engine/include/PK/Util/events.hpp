@@ -1,5 +1,4 @@
 #pragma once
-
 #include <PK/Core/vector.hpp>
 #include <functional>
 
@@ -19,5 +18,9 @@ namespace pk {
             void invoke(T... arg) { 
                 for (callback& fx : this->listeners) fx(arg...); 
             }
+
+            Event() = default;
+            Event(Event&&) noexcept = default;
+            Event& operator=(Event&&) noexcept = default;
     };
 }

@@ -1,31 +1,27 @@
 #pragma once
-
-#include <PK/Physics/Body.hpp>
+#include "./body.hpp"
 #include <PK/Core/set.hpp>
-#include <PK/Math/pose.hpp>
+#include <PK/Math/transform.hpp>
 
 namespace pk {
-    void solveJoints(float dt) noexcept;
-    void correctJoints() noexcept;
-
-    enum class JointType {
-        spring, weld, rope
-    };
-
     class Joint {
         public:
+            enum class Form { 
+                spring, weld, rope 
+            }; 
+
             struct Attachment {
                 BodyID bodyID; 
                 vec3 pos{0.f};
             };
 
-            JointType type;
+            Form type;
 
             Attachment A, B;
 
             union {
-                struct { float stiffness, length; }; // spring, rope
-                //struct { float maxangle; };          // angular
+                struct { f32 stiffness, length; }; // spring, rope
+                //struct { f32 maxangle; };          // angular
             };
 
             quat rel{1, 0, 0, 0}, rot0{1, 0, 0, 0};
@@ -37,21 +33,21 @@ namespace pk {
 
             static Joint makeWeld() noexcept {
                 return {
-                    .type = JointType::weld
+                    .type = Form::weld
                 };
             }
 
-            static Joint makeSpring(float stiffness, float length) noexcept {
+            static Joint makeSpring(f32 stiffness, f32 length) noexcept {
                 return {
-                    .type = JointType::spring,
+                    .type = Form::spring,
                     .stiffness = stiffness,
                     .length = length
                 };
             }
 
-            static Joint makeRope(float length) noexcept {
+            static Joint makeRope(f32 length) noexcept {
                 return {
-                    .type = JointType::rope,
+                    .type = Form::rope,
                     .length = length
                 };
             }
@@ -59,15 +55,15 @@ namespace pk {
             Joint& attach0(BodyHandle &Body, vec3 pos) noexcept {
                 A = {.bodyID = Body.getID(), .pos = pos};
                 
-                rotA = Body.pose.rot;
+                rotA = Body.t;
                 return *this;
             }
 
             Joint& attach1(BodyHandle &Body, vec3 pos) noexcept {
                 B = {.bodyID = Body.getID(), .pos = pos};
         
-                if (type == JointType::weld)
-                    relRot = conjugate(rotA) * Body.pose.rot;
+                if (type == Form::weld)
+                    relRot = conjugate(rotA) * Body.t.rot;
                 
                 return *this;
             }

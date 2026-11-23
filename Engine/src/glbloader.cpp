@@ -4,8 +4,8 @@
 using namespace pk;
 
 namespace {
-void LoadMesh(cgltf_mesh &gmesh, pose pose, MeshImporter::callback callback, vec3 scale) noexcept {
-    for (uint pid{0}; pid < gmesh.primitives_count; pid++) {
+void LoadMesh(cgltf_mesh &gmesh, Transform t, MeshImporter::callback callback, vec3 scale) noexcept {
+    for (u32 pid{0}; pid < gmesh.primitives_count; pid++) {
         Mesh Mesh;
         auto& vtx = Mesh.vtx;
         auto& ind = Mesh.ind;
@@ -13,7 +13,7 @@ void LoadMesh(cgltf_mesh &gmesh, pose pose, MeshImporter::callback callback, vec
         cgltf_accessor *pos{nullptr}, *nor{nullptr}, *uv{nullptr};
         const auto& primitive = gmesh.primitives[pid];
 
-        for (uint attid{0}; attid < primitive.attributes_count; attid++) {
+        for (u32 attid{0}; attid < primitive.attributes_count; attid++) {
             const auto& attribute = primitive.attributes[attid];
                 
             switch (attribute.type) {
@@ -28,7 +28,7 @@ void LoadMesh(cgltf_mesh &gmesh, pose pose, MeshImporter::callback callback, vec
 
         vec3 centre{0.f};
         vtx.reserve(vtx.size() + pos->count);
-        for (uint vid{0}; vid < pos->count; vid++) {
+        for (u32 vid{0}; vid < pos->count; vid++) {
             Mesh::Vertex& Vertex = vtx.emplace();
             cgltf_accessor_read_float(pos, vid, &Vertex.pos.x, 3);
 
@@ -36,18 +36,18 @@ void LoadMesh(cgltf_mesh &gmesh, pose pose, MeshImporter::callback callback, vec
             if (nor) cgltf_accessor_read_float(nor, vid, &Vertex.nor.x, 3);
             if (uv)  cgltf_accessor_read_float(uv, vid, &Vertex.uv.x, 2);
         } 
-        centre /= (float) vtx.size();
+        centre /= (f32) vtx.size();
 
         if (primitive.indices) {
-            uint vid{};
+            u32 vid{};
             ind.reserve(ind.size() + primitive.indices->count);
-            for (uint iid{0}; iid < primitive.indices->count; iid++) {
+            for (u32 iid{0}; iid < primitive.indices->count; iid++) {
                 cgltf_accessor_read_uint(primitive.indices, iid, &vid, 1);
                 ind.push(vid);
             }
         } else {
             ind.reserve(vtx.size());
-            for (uint vid{0}; vid < vtx.size(); vid++) ind.push(vid);
+            for (u32 vid{0}; vid < vtx.size(); vid++) ind.push(vid);
         }
 
         for (Mesh::Vertex &v : vtx) v.pos -= centre;
@@ -58,33 +58,33 @@ void LoadMesh(cgltf_mesh &gmesh, pose pose, MeshImporter::callback callback, vec
                 .type = MeshImporter::Data::MeshType,
                 .meshdata = {
                     .ptr = &Mesh,
-                    .pose = pose + worldspace(centre, pose.rot)
+                    .t = t + t.worldvec(centre)
                 }
             }
         );
     }
 }
 
-void ProcessNode(cgltf_node* node, pose pose, vec3 scale, MeshImporter::callback callback) noexcept {
+void ProcessNode(cgltf_node* node, Transform t, vec3 scale, MeshImporter::callback callback) noexcept {
     if (node->has_matrix)
-        pose *= *(mat4*)node->matrix;
+        t *= (Transform) *(mat4*)node->matrix;
 
     if (node->has_rotation) 
-        pose *= *(quat*)node->rotation;
+        t *= *(quat*)node->rotation;
 
     if (node->has_translation) 
-        pose += *(vec3*)node->translation;
+        t += *(vec3*)node->translation;
 
     if (node->has_scale) 
         scale *= *(vec3*)node->scale;
 
-    pose.rot = normalize(pose.rot);
+    t.rot = normalize(t.rot);
 
     if (node->mesh) 
-        LoadMesh(*node->mesh, pose, callback, scale);
+        LoadMesh(*node->mesh, t, callback, scale);
 
-    for (uint child{0}; child < node->children_count; child++) 
-        ProcessNode(node->children[child], pose, scale, callback);
+    for (u32 child{0}; child < node->children_count; child++) 
+        ProcessNode(node->children[child], t, scale, callback);
 }
 
 }
@@ -107,7 +107,7 @@ void MeshImporter::import(const std::filesystem::path& path, MeshImporter::callb
         
 
         for (cgltf_size nid{0}; nid < scene.nodes_count; nid++)
-            ProcessNode(scene.nodes[nid], pose{}, vec3{1.f}, callback);
+            ProcessNode(scene.nodes[nid], {}, vec3{1.f}, callback);
     }
     
     cgltf_free(data);

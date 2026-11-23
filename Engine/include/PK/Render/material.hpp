@@ -1,13 +1,11 @@
 #pragma once
-#include <PK/Render/Resources/Texture.hpp>
-#include <PK/Render/Resources/shader.hpp>
+#include "./texture.hpp"
+#include "./shader.hpp"
 #include <PK/Core/array.hpp>
 
 namespace pk {
-    struct Renderer;
-
     class Material {
-        friend Renderer;
+        friend class Scene;
         
         public:
             array<glRefference<Texture>, 1> textures;

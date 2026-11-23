@@ -9,72 +9,66 @@
 #include <string>
 using namespace pk;
 
-Window::~Window() noexcept { exit(); }
-
-bool Window::create(int width, int height, const char* title) noexcept {
-    if (handle) return false;
-    handle = glfwCreateWindow(width, height, title, nullptr, nullptr);
-    if (!handle) return false;
-    glfwSetWindowUserPointer(handle, this);
-    lmpos = mousePos();
+Window Window::create(i32 width, i32 height, const char* title) noexcept {
+    Window win;
+    win.handle = glfwCreateWindow(width, height, title, nullptr, nullptr);
     
-     glfwSetWindowSizeCallback(handle, [](GLFWwindow* native, int width, int height) {
-        auto* self = (Window*)glfwGetWindowUserPointer(native);
+    glfwSetWindowSizeCallback(win.handle, [](GLFWwindow* native, i32 width, i32 height) {
+        Window* self = (Window*) glfwGetWindowUserPointer(native);
         if (!self) return;
 
-        glViewport(0, 0, width, height);
         self->onResize.invoke({width, height});
     });
 
-    glfwSetWindowRefreshCallback(handle, [](GLFWwindow* native) {
-        auto* self = (Window*)glfwGetWindowUserPointer(native);
+    glfwSetWindowRefreshCallback(win.handle, [](GLFWwindow* native) {
+        Window* self = (Window*)glfwGetWindowUserPointer(native);
         if (!self) return;
 
         self->onRefresh.invoke();
     });
 
-    glfwSetKeyCallback(handle, [](GLFWwindow* native, int key, int, int action, int) {
-        auto* self = (Window*)glfwGetWindowUserPointer(native);
+    glfwSetKeyCallback(win.handle, [](GLFWwindow* native, i32 key, i32, i32 action, i32) {
+        Window* self = (Window*)glfwGetWindowUserPointer(native);
         if (!self) return;
         
         if (action == GLFW_PRESS)
-            self->onKeyDown.invoke(key);
+            self->input.onPress.invoke(key);
         else if (action == GLFW_RELEASE)
-            self->onKeyUp.invoke(key);
+            self->input.onRelease.invoke(key);
     });
 
-    glfwSetMouseButtonCallback(handle, [](GLFWwindow* native, int button, int action, int) {
-        auto* self = (Window*)glfwGetWindowUserPointer(native);
+    glfwSetMouseButtonCallback(win.handle, [](GLFWwindow* native, i32 button, i32 action, i32) {
+        Window* self = (Window*)glfwGetWindowUserPointer(native);
         if (!self) return;
      
         if (action == GLFW_PRESS)
-            self->onMouseDown.invoke((MouseKey) button);
+            self->mouse.onPress.invoke((Mouse::Key) button);
         else if (action == GLFW_RELEASE)
-            self->onMouseUp.invoke((MouseKey) button);
+            self->mouse.onRelease.invoke((Mouse::Key) button);
     });
 
-    glfwSetScrollCallback(handle, [](GLFWwindow* native, double, double y) {
+    glfwSetScrollCallback(win.handle, [](GLFWwindow* native, f64, f64 y) {
         auto* self = (Window*)glfwGetWindowUserPointer(native);
 
         if (!self) return;
-        self->onMouseScroll.invoke(y);
+        self->mouse.onScroll.invoke(y);
     });
 
-    glfwSetCursorPosCallback(handle, [](GLFWwindow* native, double x, double y) {
+    glfwSetCursorPosCallback(win.handle, [](GLFWwindow* native, f64 x, f64 y) {
         auto* self = (Window*)glfwGetWindowUserPointer(native);
         if (!self) return;
         vec2 position{x, y};
 
-        vec2 delta = position - exchange(self->lmpos, position);
+        vec2 delta = position - exchange(self->mouse.mousepos, position);
 
         if (dot(delta, delta) == 0.f) return;
 
-        if (exchange(self->nomove, false)) return;
+        if (exchange(self->mouse.skipmove, false)) return;
 
-        self->onMouseMove.invoke(delta);
+        self->mouse.onMove.invoke(delta);
     });
 
-    return true;
+    return win;
 }
 
 void Window::setTitle(std::string_view title) noexcept {
@@ -85,7 +79,7 @@ void Window::setTitle(std::string_view title) noexcept {
 bool Window::setIcon(const std::filesystem::path& path) noexcept {
     if (!handle) return false;
 
-    int width, height;
+    i32 width, height;
     std::string filename = path.string();
     unsigned char* pixels = stbi_load(filename.c_str(), &width, &height, nullptr, 4);
     if (!pixels) return false;
@@ -96,14 +90,14 @@ bool Window::setIcon(const std::filesystem::path& path) noexcept {
     return true;
 }
 
-void Window::setSize(vec2 size) noexcept {
-    glfwSetWindowSize(handle, static_cast<int>(size.x), static_cast<int>(size.y));
+void Window::setSize(ivec2 size) noexcept {
+    glfwSetWindowSize(handle, size.x, size.y);
 }
 
-vec2 Window::size() const noexcept {
-    int width, height;
+ivec2 Window::getSize() const noexcept {
+    i32 width, height;
     glfwGetWindowSize(handle, &width, &height);
-    return {static_cast<float>(width), static_cast<float>(height)};
+    return {width, height};
 }
 
 void Window::maximize() noexcept {
@@ -128,45 +122,53 @@ bool Window::closing() const noexcept {
     return !handle || glfwWindowShouldClose(handle);
 }
 
-void Window::makeContextCurrent() noexcept {
+void Window::makeFocus() noexcept {
     glfwMakeContextCurrent(handle);
 }
 
-void Window::mousePos(vec2 pos) noexcept {
-    lmpos = pos;
-    glfwSetCursorPos(*this, pos.x, pos.y);
+void Mouse::setPos(vec2 pos) noexcept {
+    mousepos = pos;
+    glfwSetCursorPos(*win, pos.x, pos.y);
 }
 
-void Window::setMouseLocked(bool locked) noexcept {
-    nomove = locked;
-    glfwSetInputMode(*this, GLFW_CURSOR, locked ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+void Mouse::lock() noexcept {
+    skipmove = true;
+    glfwSetInputMode(*win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 }
 
-bool Window::isMouseLocked() const noexcept {
-    return glfwGetInputMode(*this, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+void Mouse::unlock() noexcept {
+    skipmove = false;
+    glfwSetInputMode(*win, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
 }
 
-vec2 Window::mousePos() const noexcept {
-    double x, y;
-    glfwGetCursorPos(*this, &x, &y);
+bool Mouse::isLocked() const noexcept {
+    return glfwGetInputMode(*win, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+}
+
+vec2 Mouse::getPos() const noexcept {
+    f64 x, y;
+    glfwGetCursorPos(*win, &x, &y);
     return {x, y};
 }
 
-pose Window::mousePose() const noexcept {
-    vec2 windowSize = size();
-    if (windowSize.x == 0.f || windowSize.y == 0.f) return {};
-
-    vec2 uv = mousePos() / windowSize * 2.f - 1.f;
-    float fov = camera->tanFov();
-    vec3 local = normalize(vec3{uv.x * fov * windowSize.x / windowSize.y, -uv.y * fov, -1.f});
-    return pose::lookAt(camera->pose.pos,
-        worldspace(local, camera->pose), camera->pose.up());
+bool Mouse::held(Mouse::Key key) const noexcept {
+    return glfwGetMouseButton(*win, (i32) key) == GLFW_PRESS;
 }
 
-bool Window::held(MouseKey button) const noexcept {
-    return glfwGetMouseButton(*this, (int)button) == GLFW_PRESS;
+bool Input::held(i32 key) const noexcept {
+    return glfwGetKey(*win, key) == GLFW_PRESS;
 }
 
-bool Window::held(int key) const noexcept {
-    return glfwGetKey(*this, key) == GLFW_PRESS;
+Window::Window(Window&& other) noexcept:
+    input(this),
+    mouse(this),
+    handle(exchange(other.handle, nullptr))
+{}
+
+Window& Window::operator=(Window&& other) noexcept {
+    if (&other == this) return *this;
+
+    exit();
+    exchange(handle, other.handle, nullptr);
+    return *this;
 }
