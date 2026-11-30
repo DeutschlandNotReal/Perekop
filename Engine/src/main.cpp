@@ -79,3 +79,7 @@ i32 main() {
 const ModelBVH& Perekop::getModelBVH() noexcept {
     return Perekop::ModelBVH;
 }
+
+rayresult Perekop::raycast(ray ray, pk::vector<u32>* trace) noexcept {
+    return Perekop::ModelBVH.cast(ray, trace);
+}

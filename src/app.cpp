@@ -14,6 +14,11 @@ using Perekop::assets;
 using Perekop::window;
 using Perekop::scene;
 
+static auto& mouse = window.mouse;
+static auto& input = window.input;
+
+static Event<> postrender;
+
 namespace {
     Material mainMaterial;
 
@@ -32,7 +37,7 @@ namespace {
         window.setIcon(assets/"images/icon.png");
     }
 
-    auto loadBVHView() {
+    void loadBVHView() {
         static VtxArray VAO_BVH = VtxArray::create();
 
         static Shader Shader_BVH;
@@ -48,7 +53,7 @@ namespace {
         static auto uCOL = Shader_BVH.getUniform("col");
         static auto uCAM = Shader_BVH.getUniform("VP");
 
-        return [&]{
+        postrender.bind([&]{
             VAO_BVH.bind();
             Shader_BVH.use();
 
@@ -57,9 +62,9 @@ namespace {
             uCAM = window.camera->VP();
             auto getColour = [](i32 n)->vec4{
                 static constexpr vec4 COL_A{.4f, .4f, .4f, .05f};
-                static constexpr vec4 COL_B{.9f, .2f, .2f, .4f};
+                static constexpr vec4 COL_B{.9f, .2f, .2f, .2f};
 
-                return COL_A + (COL_B - COL_A) * (f32)(n * rcp(5.f));
+                return COL_A + (COL_B - COL_A) * glm::min(n * rcp(5.f), 1.f);
             };
             
             uROT = mat3{1.f};
@@ -90,11 +95,9 @@ namespace {
    
                 scene.draw(Scene::DrawType::array, 36);
             }
-        };
+        });
     }
 }
-
-Event<> postrender;
 
 void Perekop::onInit() {
     loadShaders();
@@ -139,15 +142,25 @@ void Perekop::onInit() {
         }
     }
     
-    postrender.bind(loadBVHView());
+    loadBVHView();
 }
 
+static vector<u32> raytrace;
 void Perekop::onStep(f32 dt) {
     camera.step(dt);
+
+
+    raytrace.clear();
+    rayresult hit = Perekop::raycast(mouse.getRay(), &raytrace);
+
+    if (hit.dst >= 0.f) {
+        pk::success(std::format("things ARE being hit: {}, {:.2f} dst", (u32) hit.hit, hit.dst));
+    }
 }
 
 void Perekop::onRender() {
-    postrender.invoke();
+    if (input.held('R')) return;
+   postrender.invoke();
 }
 
 void Perekop::onExit() {}

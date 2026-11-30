@@ -49,17 +49,17 @@ namespace pk {
         Transform& operator*=(Transform j) noexcept { pos += rot * j.pos; rot *= j.rot; return *this; }
         Transform& operator*=(quat q) noexcept { rot *= q; return *this; }
 
-        vec3 worldvec(vec3 v) const noexcept { return v * rot; }
-        vec3 worldpnt(vec3 p) const noexcept { return p * rot + pos; }
-        vec3 localvec(vec3 v) const noexcept { return v * conjugate(rot); }
-        vec3 localpnt(vec3 p) const noexcept { return (p - pos) * conjugate(rot); }
+        vec3 worldvec(vec3 v) const noexcept { return rot * v; }
+        vec3 worldpnt(vec3 p) const noexcept { return (rot * p) + pos; }
+        vec3 localvec(vec3 v) const noexcept { return conjugate(rot) * v; }
+        vec3 localpnt(vec3 p) const noexcept { return conjugate(rot) * (p - pos); }
 
         Transform inverse() const noexcept { return {-pos, conjugate(rot)}; }
 
         operator vec3() const noexcept { return pos; }
         operator quat() const noexcept { return rot; }
         operator mat3() const noexcept { return mat3_cast(rot); }
-        operator mat4() const noexcept { return translate(mat4_cast(rot), pos); }
+        operator mat4() const noexcept { mat4 m = mat4_cast(rot); m[3] = vec4{pos, 1.f}; return m; }
     };
 
     inline Transform operator+(Transform i, Transform j) noexcept { return i += j; }

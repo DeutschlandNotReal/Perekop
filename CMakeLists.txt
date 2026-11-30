@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.14.3)
 project(Perekop LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -34,9 +34,9 @@ target_include_directories(Perekop PRIVATE
 
 target_link_libraries(Perekop PRIVATE
     glfw
-    freetype
+    # freetype
     OpenGL::GL
-    stdc++exp
+    #stdc++exp
 )
 
 if(MSVC)

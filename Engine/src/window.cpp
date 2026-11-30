@@ -24,6 +24,9 @@ Window Window::create(i32 width, i32 height, const char* title) noexcept {
         Window* self = (Window*)glfwGetWindowUserPointer(native);
         if (!self) return;
 
+        int w, h;
+        glfwGetWindowSize(native, &w, &h);
+        glViewport(0, 0, w, h);
         self->onRefresh.invoke();
     });
 
@@ -149,6 +152,27 @@ vec2 Mouse::getPos() const noexcept {
     f64 x, y;
     glfwGetCursorPos(*win, &x, &y);
     return {x, y};
+}
+
+ray Mouse::getRay() const noexcept {
+    Camera* cam = win->camera;
+    if (!cam) return {};
+    vec2 pos = getPos();
+    vec2 size = win->getSize();
+
+    vec2 ndc = vec2{
+        2.f * pos.x / size.x - 1.f,
+        1.f - (2.f * pos.y) / size.y
+    } * cam->tanFov();
+
+    float aspect = size.x / size.y;
+
+    vec3 ldir(ndc.x * aspect, ndc.y, -1.f);
+    
+    return {
+        cam->t.pos,
+        cam->t.worldvec(ldir)
+    };
 }
 
 bool Mouse::held(Mouse::Key key) const noexcept {

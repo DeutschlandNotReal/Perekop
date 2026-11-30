@@ -61,17 +61,8 @@ void Perekop::stepDrawer() {
         warn("Camera missing");
         return;
     };
-
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    Perekop::scene.setMode(Scene::Raster::fill);
-
-    const mat4 VP = Perekop::window.camera->VP();
-
-    scene.viewport(window.getSize());
-    scene.fill({.15f, .15f, .15f, 1.f});
-    scene.clear((i32)Scene::Field::depth | (i32)Scene::Field::colour);
+    
+    const mat4 VP = window.camera->VP();
 
     Mesh::VAO.bind();
     for (const ModelHandle& model : ModelHandle::items)
@@ -80,10 +71,20 @@ void Perekop::stepDrawer() {
     glDisable(GL_DEPTH_TEST);
 
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    glBlendEquation(GL_FUNC_ADD);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     Perekop::onRender();
+
     glEnable(GL_DEPTH_TEST);
     scene.swap();
+    window.makeFocus();
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    scene.setMode(Scene::Raster::fill);
+
+    scene.viewport(window.getSize());
+    scene.fill({.15f, .15f, .15f, 1.f});
+    scene.clear((i32)Scene::Field::depth | (i32)Scene::Field::colour);
 }

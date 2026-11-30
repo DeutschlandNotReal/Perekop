@@ -105,25 +105,32 @@ span<ModelID> ModelBVH::query(AABB bounds) const noexcept {
         stack.push(n.lhs);
     }
 
+    pk::success(std::format("Murked {} BVH nodes", stack.size()));
+
     return span<ModelID>{out.begin(), out.end()};
 }
 
-ModelBVH::rayresult ModelBVH::cast(ray r) const noexcept {
-    rayresult result {.dst = -1.f};
-    if (nodes.empty()) return result;
+
+ModelBVH::rayresult ModelBVH::cast(ray r, vector<u32>* traceback) const noexcept {
+    rayresult result {.dst = std::numeric_limits<float>::infinity()};
+
+    if (nodes.empty()) return {.dst = -1.f};
     vec3 invdir = rcp(r.dir);
 
-    struct entry { i32 id; f32 t; };
-    stack<entry, 128> stack;
+    
+    struct record { ModelID id; f32 t; };
+    stack<record, 128> querystack;
 
     f32 t0 = nodes[0].bounds.raycast(r, invdir);
-    if (t0 >= 0.f) stack.push(0, t0);
+    if (t0 >= 0.f) querystack.push(0, t0);
 
-    while (stack.size()) {
-        auto [id, t] = stack.pop();
+    while (querystack.size()) {
+        auto [id, t] = querystack.pop();
         if (t > result.dst) continue;
 
         const node& n = nodes[id];
+
+        static auto push = [&](record rec){ querystack.push(rec); if (traceback) traceback->push(rec.id); };
 
         if (n.leaf) {
             for (i32 k{n.lhs}; k < n.rhs; ++k) {
@@ -139,16 +146,19 @@ ModelBVH::rayresult ModelBVH::cast(ray r) const noexcept {
         f32 tl = nodes[n.lhs].bounds.raycast(r, invdir);
         f32 tr = nodes[n.rhs].bounds.raycast(r, invdir);
 
-        if (tl >= 0.f && tr >= 0.f) {
-            if (tl < tr) { stack[top++] = {n.rhs, tr}; stack[top++] = {n.lhs, tl}; }
-            else         { stack[top++] = {n.lhs, tl}; stack[top++] = {n.rhs, tr}; }
-        }
-        else if (tl >= 0.f) stack[top++] = {n.lhs, tl};
-        else if (tr >= 0.f) stack[top++] = {n.rhs, tr};
+        record rec0 = {n.rhs, tr}, rec1 = {n.lhs, tl};
+        if (rec0.t < rec1.t) std::swap(rec0, rec1);
+
+            
+        if (rec0.t >= 0.f) push(rec0);
+        if (rec1.t >= 0.f) push(rec1);
     }
 
-    if (res.dst < noHit) res.pos = r.pos + r.dir * res.dst;
-    return res;
+    if (result.dst >= 0.f) result.pos = r.pos + r.dir * result.dst;
+
+    if (result.dst == std::numeric_limits<float>::infinity()) return {.dst = -1.f};
+    return result;
+    
 }
 
 ModelBVH::iterator::iterator(ModelBVH* bvh) noexcept : bvh{bvh} {

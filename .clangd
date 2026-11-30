@@ -1,20 +1,21 @@
 CompileFlags:
   CompilationDatabase: build
-  Remove: [-include-pch, -Xclang, -include]
-Completion:
-  HeaderInsertion: Never
-Index:
-  StandardLibrary: Yes
----
-If:
-  PathMatch: '.*\.(h|hpp|cpp)$'
-CompileFlags:
   Add:
     - -std=c++23
-    - -xc++
-    - -I../Engine/include
-    - -I../Engine/lib
-    - -I../Engine/lib/glm
-    - -I../Engine/lib/glad/include
-    - -I../Engine/lib/glfw/include
-    - -I../Engine/lib/freetype/include
+    - -IEngine/include
+    - -IEngine/lib
+    - -IEngine/lib/glm
+    - -IEngine/lib/glad/include
+    - -IEngine/lib/glfw/include
+    - -IEngine/lib/freetype/include
+  Remove:
+    - --dependent-lib=*
+    - -Xclang
+    - -include-pch
+    - -include
+
+Completion:
+  HeaderInsertion: Never
+
+Index:
+  StandardLibrary: Yes

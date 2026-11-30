@@ -26,5 +26,5 @@ void main() {
 
     vec4 clip = (VP * vec4(rot * (corner * ext) + pos, 1.0));
     gl_Position = clip;
-    fcol = col / (gl_VertexID * 0.05f + 1);
+    fcol = col;
 }

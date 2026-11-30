@@ -47,8 +47,8 @@ namespace pk {
             vec3 ext{getExtent()}, cen(getCentre());
 
             mat3 R = space;
-            ext = abs(R * ext);
-            cen = R * cen;
+            ext = abs(R) * ext;
+            cen = cen + space.pos;
 
             return AABB::fromExtent(cen, ext);
         }

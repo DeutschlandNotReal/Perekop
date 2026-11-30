@@ -54,6 +54,6 @@ void PKG::MovableCamera::step(f32 dt) noexcept {
     if (input.held('E')) delta += vec3{0,1,0};
     if (input.held('Q')) delta -= vec3{0,1,0};
 
-    if (dot(delta, delta) > 0.f) success(std::format("Cam moved {:.2f}", delta));
-    t += t.localvec({delta * dt * 15.f});
+    t += t.worldvec(delta);
+    t = Transform::fromEulerAngles(t.pos, {pitch, yaw, 0.f});
 };

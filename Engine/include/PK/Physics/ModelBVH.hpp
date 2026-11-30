@@ -3,7 +3,7 @@
 #include "./ray.hpp"
 #include "./AABB.hpp"
 #include <PK/Core/vector.hpp>
-#include <PK/Core/array.hpp>
+#include <PK/Core/stack.hpp>
  
 namespace pk {
     class ModelBVH {
@@ -57,7 +57,7 @@ namespace pk {
             
             const span<node> getNodes() const noexcept { return nodes; }
             span<ModelID>    query(AABB bounds) const noexcept;
-            rayresult        cast(ray) const noexcept;
+            rayresult        cast(ray, vector<u32> *traceback = nullptr) const noexcept;
     };
 }
  

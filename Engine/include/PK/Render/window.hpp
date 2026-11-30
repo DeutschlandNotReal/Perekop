@@ -21,11 +21,12 @@ namespace pk {
             Event<vec2>  onMove;
             Event<Key>   onPress;
             Event<Key>   onRelease;
-            Event<f32> onScroll;
+            Event<f32>   onScroll;
             bool held(Key key) const noexcept;
 
             vec2 getPos() const noexcept;
             void setPos(vec2) noexcept;
+            ray  getRay() const noexcept;
 
             void lock() noexcept;
             void unlock() noexcept;

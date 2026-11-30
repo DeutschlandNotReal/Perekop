@@ -1,11 +1,13 @@
 #pragma once
 #include <PK/Math/number.hpp>
+#include "./array.hpp"
 #include <utility>
 
 namespace pk {
-    template <typename T, u32 n>
+    template <typename T, u32 n = 0>
     class stack {
-        T data[n]; u32 ptr{0};
+        array<T, n> data;
+        u32 ptr{0};
 
         public:
             auto& operator[](this auto&& self, u32 i) noexcept { return self.data[i]; }

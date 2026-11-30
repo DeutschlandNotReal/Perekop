@@ -8,7 +8,6 @@ namespace PKG {
 
         public:
             pk::Window* win{nullptr};
-            pk::Transform t;
    
             void connect(pk::Window&) noexcept;
             void step(f32 dt) noexcept;
