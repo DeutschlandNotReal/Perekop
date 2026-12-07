@@ -1,5 +1,4 @@
 build/
-.cache/
-compile_commands.json
-Perekop.exe
 .vscode/
+Perekop.exe
+Perekop.pdb

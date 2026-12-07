@@ -68,20 +68,10 @@ void Perekop::stepDrawer() {
     for (const ModelHandle& model : ModelHandle::items)
         draw(model, VP);
 
-    glDisable(GL_DEPTH_TEST);
-
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
     Perekop::onRender();
 
-    glEnable(GL_DEPTH_TEST);
     scene.swap();
     window.makeFocus();
-
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
     scene.setMode(Scene::Raster::fill);
 
     scene.viewport(window.getSize());

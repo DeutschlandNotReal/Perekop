@@ -37,63 +37,97 @@ namespace {
         window.setIcon(assets/"images/icon.png");
     }
 
-    void loadBVHView() {
-        static VtxArray VAO_BVH = VtxArray::create();
+    struct WireboxRender {
+        vec3 pos;
+        mat3 rot;
+        vec3 ext;
+        vec4 col;
+    };
 
-        static Shader Shader_BVH;
-        Shader_BVH = Shader{
-            {ShaderType::vertex,   assets/"shaders/cubevert.glsl"},
-            {ShaderType::fragment, assets/"shaders/cubefrag.glsl"}
+    static vector<WireboxRender> wireboxes;
+    static consumer<> wireboxdraw;
+    void loadWirebox() noexcept {
+        static VtxArray VAO; static Buffer IBO;
+        VAO = VtxArray::create();
+        IBO = Buffer::create();
+
+        VAO.config()
+            .setBD(1, 1)
+            .vec(3) // pos
+            .mat(3) // rot
+            .vec(3) // ext
+            .vec(4) // col
+        ();
+
+        static Shader shader;
+        shader = {
+        {ShaderType::vertex,   assets/"shaders/cubevert.glsl"},
+        {ShaderType::fragment, assets/"shaders/cubefrag.glsl"}
         };
 
-        Shader_BVH.use();
-        static auto uROT = Shader_BVH.getUniform("rot");
-        static auto uPOS = Shader_BVH.getUniform("pos");
-        static auto uEXT = Shader_BVH.getUniform("ext");
-        static auto uCOL = Shader_BVH.getUniform("col");
-        static auto uCAM = Shader_BVH.getUniform("VP");
+        shader.use();
+        static auto uCAM = shader.getUniform("VP");
+        
+        wireboxdraw = [&]{
+            VAO.bind();
 
-        postrender.bind([&]{
-            VAO_BVH.bind();
-            Shader_BVH.use();
+            IBO.upload(
+                BufferTar::array,
+                BufferUse::dynamic,
+                wireboxes
+            );
 
-            const span<ModelBVH::node> nodes = Perekop::getModelBVH().getNodes();
+            VAO.bindBuffer(
+                1,
+                IBO,
+                BufferTar::array,
+                sizeof(WireboxRender)
+            );
 
+            shader.use();
             uCAM = window.camera->VP();
-            auto getColour = [](i32 n)->vec4{
-                static constexpr vec4 COL_A{.4f, .4f, .4f, .05f};
-                static constexpr vec4 COL_B{.9f, .2f, .2f, .2f};
+            scene.drawInstanced(
+                Scene::DrawType::array,
+                24,
+                wireboxes.size(),
+                Scene::Primitive::lines
+            );
+        };
+    }
 
-                return COL_A + (COL_B - COL_A) * glm::min(n * rcp(5.f), 1.f);
-            };
+    void loadBVHView() {
+        postrender.bind([&]{
+            const span<ModelBVH::node> nodes = Perekop::getModelBVH().getNodes();
+            auto VP = window.camera->VP();
             
-            uROT = mat3{1.f};
             for (const ModelHandle& model : ModelHandle::items) {
                 AABB bounds = model.bounds.transform(model.t, model.scale);
-                uPOS = bounds.getCentre();
-                uEXT = bounds.getExtent();
-                uCOL = vec4{0.f, 1.f, 0.f, 0.3f};
-
-                scene.draw(Scene::DrawType::array, 36);
+                wireboxes.emplace(
+                    model.bounds.getCentre(),
+                    mat3{1.f},
+                    model.bounds.getExtent(),
+                    vec4{0.f, 1.f, 0.f, .3f}
+                );
             }
 
             for (const ModelHandle& model : ModelHandle::items) {
-                uROT = (mat3) model.t;
-                uPOS = model.bounds.getCentre() + model.t.pos;
-                uEXT = model.bounds.getExtent();
-                uCOL = vec4{0.f, 0.f, 1.f, 0.3f};
-
-                scene.draw(Scene::DrawType::array, 36);
+                wireboxes.emplace(
+                    model.bounds.getCentre() + model.t.pos,
+                    (mat3) model.t,
+                    model.bounds.getExtent(),
+                    vec4{0.f, 0.f, 1.f, .3f}
+                );
             }
 
-            uROT = mat3{1.f};
             for (const auto& node : nodes) {
-                if (window.input.held('L') && !node.leaf) continue; 
-                uPOS = node.bounds.getCentre();
-                uEXT = node.bounds.getExtent();
-                uCOL = node.leaf ? getColour(abs(node.lhs - node.rhs)) : vec4{.4f, .4f, .4f, .05f};
-   
-                scene.draw(Scene::DrawType::array, 36);
+                if (window.input.held('L') && !node.leaf) continue;
+
+                wireboxes.emplace(
+                    node.bounds.getCentre(),
+                    mat3{1.f},
+                    node.bounds.getExtent(),
+                    vec4{.3f, .3f, .3f, .05f}
+                );
             }
         });
     }
@@ -102,6 +136,7 @@ namespace {
 void Perekop::onInit() {
     loadShaders();
     loadIcon();
+    loadWirebox();
 
     camera.connect(window);
 
@@ -153,14 +188,23 @@ void Perekop::onStep(f32 dt) {
     raytrace.clear();
     rayresult hit = Perekop::raycast(mouse.getRay(), &raytrace);
 
-    if (hit.dst >= 0.f) {
-        pk::success(std::format("things ARE being hit: {}, {:.2f} dst", (u32) hit.hit, hit.dst));
+    if (hit.hit) {
+        Model& model = *hit.hit.get();
+ 
+        wireboxes.emplace(
+            model.bounds.getCentre(),
+            mat3{1.f},
+            model.bounds.getExtent(),
+            vec4{0.f, 1.f, 0.f, .3f}
+        );
     }
 }
 
 void Perekop::onRender() {
     if (input.held('R')) return;
-   postrender.invoke();
+    postrender.invoke();
+    wireboxdraw();
+    wireboxes.clear();
 }
 
 void Perekop::onExit() {}

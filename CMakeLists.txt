@@ -34,9 +34,9 @@ target_include_directories(Perekop PRIVATE
 
 target_link_libraries(Perekop PRIVATE
     glfw
-    # freetype
+    freetype
     OpenGL::GL
-    #stdc++exp
+    stdc++exp
 )
 
 if(MSVC)

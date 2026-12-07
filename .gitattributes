@@ -1,11 +1,12 @@
-.vscode/** linguist-documentation
-lib/** linguist-vendored
-lib/** -diff
+Engine/lib/** linguist-vendored
+Engine/lib/** binary
 
-assets/** linguist-vendored
-assets/** linguist-generated=true
+assets/** linguist-generated
 assets/** -diff
 
-assets/** linguist-vendored
-assets/** linguist-generated=true
-assets/** -diff
+.clangd linguist-language=YAML
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
