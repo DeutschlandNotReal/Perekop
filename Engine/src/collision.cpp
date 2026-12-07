@@ -12,7 +12,6 @@ using namespace pk::physics;
 
 constexpr f32 eps  = 1e-5f;
 constexpr f32 eps2 = eps * eps;
-constexpr f32 inf  = std::numeric_limits<f32>::infinity();
 constexpr vec3 xaxis{1,0,0}, 
                yaxis{0,1,0},
                zaxis{0,0,1};

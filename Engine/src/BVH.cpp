@@ -112,9 +112,9 @@ span<ModelID> ModelBVH::query(AABB bounds) const noexcept {
 
 
 ModelBVH::rayresult ModelBVH::cast(ray r, vector<u32>* traceback) const noexcept {
-    rayresult result {.dst = std::numeric_limits<float>::infinity()};
+    rayresult result {.dst = inf };
 
-    if (nodes.empty()) return {.dst = -1.f};
+    if (nodes.empty()) return result;
     vec3 invdir = rcp(r.dir);
 
     
@@ -130,7 +130,10 @@ ModelBVH::rayresult ModelBVH::cast(ray r, vector<u32>* traceback) const noexcept
 
         const node& n = nodes[id];
 
-        static auto push = [&](record rec){ querystack.push(rec); if (traceback) traceback->push(rec.id); };
+        static auto push = [&](record rec){ 
+            querystack.push(rec); 
+            if (traceback) traceback->push(rec.id); 
+        };
 
         if (n.leaf) {
             for (i32 k{n.lhs}; k < n.rhs; ++k) {
@@ -156,7 +159,6 @@ ModelBVH::rayresult ModelBVH::cast(ray r, vector<u32>* traceback) const noexcept
 
     if (result.dst >= 0.f) result.pos = r.pos + r.dir * result.dst;
 
-    if (result.dst == std::numeric_limits<float>::infinity()) return {.dst = -1.f};
     return result;
     
 }

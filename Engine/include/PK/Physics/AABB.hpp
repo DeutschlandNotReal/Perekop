@@ -58,8 +58,12 @@ namespace pk {
         }
 
         constexpr float raycast(const ray &R, vec3 invdir) const noexcept {
-            f32 enter{-1e38f}, exit{-enter};
+            f32 enter{-inf}, exit{inf};
  
+            if (intersects(R.pos)) 
+                return 0.f;
+            
+
             for (u32 axis{0}; axis<3; ++axis) {
                 if (R.dir[axis] == 0.f) {
                     if (R.pos[axis] < min[axis] || R.pos[axis] > max[axis]) 
@@ -73,7 +77,7 @@ namespace pk {
                 enter = glm::max(enter, glm::min(t0, t1));
                 exit  = glm::min(exit,  glm::max(t0, t1));
 
-                if (enter > exit) return -1.f;
+                if (enter > exit) return -inf;
             }
 
             return enter;

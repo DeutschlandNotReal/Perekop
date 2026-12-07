@@ -4,9 +4,12 @@
 #include <PK/Render/Mesh.hpp>
 
 namespace pk {
+    class Body;
+
     class Model {
         public:
             MeshID meshID;
+            SID<Body> bodyID;
            
             Transform t;
             vec3 scale{1};

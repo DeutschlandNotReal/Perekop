@@ -4,6 +4,7 @@
 #include <PK/Render/window.hpp>
 #include <PK/Math/random.hpp>
 #include <PK/Render/scene.hpp>
+#include <PK/Math/format.hpp>
   
 #include "./loader.hpp"
 #include "./movecam.hpp"
@@ -99,6 +100,8 @@ namespace {
         postrender.bind([&]{
             const span<ModelBVH::node> nodes = Perekop::getModelBVH().getNodes();
             auto VP = window.camera->VP();
+
+            if (true) return;
             
             for (const ModelHandle& model : ModelHandle::items) {
                 AABB bounds = model.bounds.transform(model.t, model.scale);
@@ -180,6 +183,8 @@ void Perekop::onInit() {
     loadBVHView();
 }
 
+
+static ModelID lasthit;
 static vector<u32> raytrace;
 void Perekop::onStep(f32 dt) {
     camera.step(dt);
@@ -189,14 +194,36 @@ void Perekop::onStep(f32 dt) {
     rayresult hit = Perekop::raycast(mouse.getRay(), &raytrace);
 
     if (hit.hit) {
+        lasthit = hit.hit;
+        const auto& nodes = Perekop::getModelBVH().getNodes();
         Model& model = *hit.hit.get();
- 
+
+        AABB bounds = model.bounds.transform(model.t);
         wireboxes.emplace(
-            model.bounds.getCentre(),
+            bounds.getCentre(),
             mat3{1.f},
-            model.bounds.getExtent(),
-            vec4{0.f, 1.f, 0.f, .3f}
+            bounds.getExtent(),
+            vec4{1.f, 1.f, 0.f, .3f}
         );
+
+        if (false) for (u32 id : raytrace) {
+            AABB box = nodes[id].bounds;
+
+            static constexpr vec4 colA = {1.f, .0f, .0f, .3f};
+            static constexpr vec4 colB = {.0f, 1.f, .0f, .3f};
+            wireboxes.emplace(
+                box.getCentre(),
+                mat3{1.f},
+                box.getExtent(),
+                mix(colA, colB, id / (float) raytrace.size())
+            );
+        }
+    }
+
+    if (lasthit) {
+        if (mouse.held(Mouse::Key::left)) {
+            if (lasthit.get()) lasthit.get()->destroy();
+        }
     }
 }
 

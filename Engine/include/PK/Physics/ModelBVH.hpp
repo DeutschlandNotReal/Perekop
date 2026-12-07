@@ -4,7 +4,7 @@
 #include "./AABB.hpp"
 #include <PK/Core/vector.hpp>
 #include <PK/Core/stack.hpp>
- 
+
 namespace pk {
     class ModelBVH {
         public:
@@ -19,7 +19,9 @@ namespace pk {
             struct rayresult { 
                 ModelID hit; 
                 vec3 pos; 
-                f32 dst; 
+                f32 dst;
+
+                bool valid() const noexcept { return (bool) hit && dst != inf; }
             };
 
             class iterator {

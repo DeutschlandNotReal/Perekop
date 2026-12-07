@@ -13,7 +13,6 @@
 
 using namespace pk;
 using namespace pk::physics;
-inline constexpr f32 inf = std::numeric_limits<f32>::infinity(); 
 
 f32 plane::distance(vec3 point) const noexcept {
     return dot(point - pos, nor);
@@ -53,7 +52,17 @@ void Perekop::stepPhysics(f32 dt) {
                 body.t.rot = normalize(angleAxis(a * dt, w * (1.f / a)) * body.t.rot);
             }
 
-            if (ModelHandle* m = body.modelID.get()) m->t = body.t;
+            if (ModelHandle* m = body.modelID.get()) {
+                if (m->bodyID != body.getID()) {
+                    if (m->bodyID) (m->bodyID.get()->modelID = nullid);
+
+                    m->bodyID = body.getID();
+                }
+
+                m->t = body.t;
+            } else {
+                body.modelID = nullid;
+            }
         }
 
         body.torque = body.force = vec3{0.f};

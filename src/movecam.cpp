@@ -47,12 +47,12 @@ void PKG::MovableCamera::step(f32 dt) noexcept {
     vec3 delta{0};
 
     Input& input = win->input;
-    if (input.held('S')) delta += vec3{0,0,1};
-    if (input.held('W')) delta -= vec3{0,0,1};
-    if (input.held('D')) delta += vec3{1,0,0};
-    if (input.held('A')) delta -= vec3{1,0,0};
-    if (input.held('E')) delta += vec3{0,1,0};
-    if (input.held('Q')) delta -= vec3{0,1,0};
+    if (input.held('S')) delta.z += 1;
+    if (input.held('W')) delta.z -= 1;
+    if (input.held('D')) delta.x += 1;
+    if (input.held('A')) delta.x -= 1;
+    if (input.held('E')) delta.y += 1;
+    if (input.held('Q')) delta.y -= 1;
 
     t += t.worldvec(delta);
     t = Transform::fromEulerAngles(t.pos, {pitch, yaw, 0.f});
