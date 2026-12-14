@@ -4,6 +4,7 @@
 #include <PK/Render/window.hpp>
 #include <PK/Render/scene.hpp>
 #include <PK/Math/format.hpp>
+#include <PK/Render/UI.hpp>
   
 #include "./loader.hpp"
 #include "./movecam.hpp"
@@ -184,6 +185,20 @@ void Perekop::onInit() {
             }
         }
     }
+
+    UIElement& yo = UIElementHandle::create(UIElement::imageElement(
+        mainMaterial.textures[0]
+    ));
+
+    yo.size = vec2{.5f, .5f};
+
+    UIElement& yo2 = UIElementHandle::create(UIElement::imageElement(
+        mainMaterial.textures[0]
+    ));
+    yo.Z = .91f;
+
+    yo2.size = vec2{.56, .9f};
+    yo2.Z = .9f;
     
 }
 
