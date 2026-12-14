@@ -7,53 +7,59 @@
 using namespace pk;
 
 constexpr f32 maxpitch{radians(85.f)};
+constexpr f32 mouseSensitivity{radians(.12f)};
+constexpr f32 moveSpeed{8.f};
+constexpr f32 fastMoveScale{4.f};
 
 void PKG::MovableCamera::connect(Window& win) noexcept{
     win.camera = this;
     this->win = &win;
-    vec3 euler = t.getEulerAngles();
-    pitch = euler.x; yaw = euler.y;
+    pitch = t.getEulerAngles().x;
 
-    win.mouse.onPress.bind([&](Mouse::Key key){
-        if (key == Mouse::Key::right) win.mouse.lock();
+    win.mouse.onPress.bind([window = &win](Mouse::Key key){
+        if (key == Mouse::Key::right) window->mouse.lock();
     });
 
 
-    win.mouse.onRelease.bind([&](Mouse::Key key){
-        if (key == Mouse::Key::right) win.mouse.unlock();
+    win.mouse.onRelease.bind([window = &win](Mouse::Key key){
+        if (key == Mouse::Key::right) window->mouse.unlock();
     }); 
 
-    win.mouse.onScroll.bind([&](auto x){
+    win.mouse.onScroll.bind([this](auto x){
         t += t.localvec({0, 0, -x});
     });
 
-    win.mouse.onMove.bind([&](vec2 delta){
-        if (!win.mouse.held(Mouse::Key::right)) return;
+    win.mouse.onMove.bind([this, window = &win](vec2 delta){
+        if (!window->mouse.held(Mouse::Key::right)) return;
 
-        vec2 size = win.getSize();
-        if (size.x <= 0.f || size.y <= 0.f) return;
+        f32 nextPitch = clamp(pitch - delta.y * mouseSensitivity, -maxpitch, maxpitch);
+        f32 pitchDelta = nextPitch - pitch;
+        pitch = nextPitch;
 
-        delta /= size;
-        f32 rfov = radians(fov());
-        f32 yfov = rfov * size.x / size.y;
+        vec3 localUp = t.worldvec({0.f, 1.f, 0.f});
+        t.rot = normalize(angleAxis(-delta.x * mouseSensitivity, localUp) * t.rot);
 
-        pitch = clamp(pitch - delta.y * yfov, -maxpitch, maxpitch);
-        yaw -= delta.x * rfov;
+        vec3 localRight = t.worldvec({1.f, 0.f, 0.f});
+        t.rot = normalize(angleAxis(pitchDelta, localRight) * t.rot);
     });
 }
 
 void PKG::MovableCamera::step(f32 dt) noexcept {
     if (!win) return;
-    vec3 delta{0};
 
+    vec3 move{0.f};
     Input& input = win->input;
-    if (input.held('S')) delta.z += 1;
-    if (input.held('W')) delta.z -= 1;
-    if (input.held('D')) delta.x += 1;
-    if (input.held('A')) delta.x -= 1;
-    if (input.held('E')) delta.y += 1;
-    if (input.held('Q')) delta.y -= 1;
+    if (input.held('S')) move.z += 1.f;
+    if (input.held('W')) move.z -= 1.f;
+    if (input.held('D')) move.x += 1.f;
+    if (input.held('A')) move.x -= 1.f;
+    if (input.held('E')) move.y += 1.f;
+    if (input.held('Q')) move.y -= 1.f;
 
-    t += t.worldvec(delta);
-    t = Transform::fromEulerAngles(t.pos, {pitch, yaw, 0.f});
+    f32 speed = moveSpeed * (input.held(340) || input.held(344) ? fastMoveScale : 1.f);
+    vec3 planar{move.x, 0.f, move.z};
+    if (dot(planar, planar) > 1.f) planar = normalize(planar);
+
+    t.pos += t.worldvec(planar) * (speed * dt);
+    t.pos.y += move.y * speed * dt;
 };

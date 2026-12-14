@@ -1,9 +1,10 @@
 #pragma once
-#include <PK/Physics/ModelBVH.hpp>
+#include <PK/Physics/BVH.hpp>
+#include <PK/Physics/model.hpp>
 #include <PK/Render/shader.hpp>
 
 namespace Perekop {
-    inline pk::ModelBVH ModelBVH;
+    inline pk::BVH<pk::ModelID> modelBVH;
 
     void initDrawer();
     void initRender();
@@ -11,3 +12,5 @@ namespace Perekop {
     void stepDrawer();
     void stepPhysics(f32);
 }
+
+void solveJoints(f32) noexcept;

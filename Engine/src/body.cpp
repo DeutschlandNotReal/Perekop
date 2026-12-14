@@ -1,4 +1,4 @@
-#include <PK/Physics/Body.hpp>
+#include <PK/Physics/body.hpp>
 #include <PK/Math/extra.hpp>
 #include <PK/context.hpp>
 using namespace pk;
@@ -21,12 +21,24 @@ vec3 pk::inverseInertia(span<const Mesh::Vertex> vertices) noexcept {
 
     sum /= (f32) vertices.size();
     vec3 inertia = vec3{sum.y + sum.z, sum.x + sum.z, sum.x + sum.y};
-    return vec3{1.f} / pk::max(inertia, vec3{1e-6f});
+    return vec3{1.f} / pk::max(inertia, vec3{1e-2f});
 }
 
 void Body::impulse(vec3 F, vec3 r) noexcept {
     force  += F;
     torque += cross(r, F);
+}
+
+void Body::applyImpulse(vec3 J, vec3 point) noexcept {
+    if (iMass <= 0.f) return;
+
+    vel += J * iMass;
+    avel += getWorldInertia() * cross(point - t.pos, J);
+
+    constexpr f32 maxAngularSpeed{8.f};
+    f32 speed2 = dot(avel, avel);
+    if (speed2 > maxAngularSpeed * maxAngularSpeed)
+        avel *= maxAngularSpeed * inversesqrt(speed2);
 }
 
 
@@ -54,10 +66,10 @@ mat3 Body::getWorldInertia() const noexcept {
     };
 }
 
-Body::Body(const ModelHandle& model) noexcept {
-    modelID = model.getID();
-    t = model.t;
-    MeshHandle* meshHandle = model.meshID.get();
+Body::Body(const ModelHandle& handle) noexcept {
+    model = handle.id();
+    t = handle.t;
+    MeshHandle* meshHandle = model->mesh;
 
     if (!meshHandle) return;
     MeshHandle& mesh = *meshHandle;

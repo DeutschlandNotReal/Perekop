@@ -1,6 +1,6 @@
 #include <PK/Util/file.hpp>
-#include <PK/Render/Mesh.hpp>
-#include <PK/Physics/Body.hpp>
+#include <PK/Render/mesh.hpp>
+#include <PK/Physics/body.hpp>
 #include <PK/Math/extra.hpp>
 
 #include <glad/glad.h>
@@ -18,6 +18,24 @@ bool Mesh::loaded() const noexcept {
 
 void Mesh::synctraits() noexcept {
     inertia = vec3{0.f};
+    vector<BVH<Triangle>::item> triangles;
+
+    u32 count = ind.empty() ? vtx.size() / 3 : ind.size() / 3;
+    triangles.reserve(count);
+    for (u32 i{0}; i < count; ++i) {
+        u32 a = ind.empty() ? i * 3 : ind[i * 3];
+        u32 b = ind.empty() ? i * 3 + 1 : ind[i * 3 + 1];
+        u32 c = ind.empty() ? i * 3 + 2 : ind[i * 3 + 2];
+        if (a >= vtx.size() || b >= vtx.size() || c >= vtx.size())
+            continue;
+
+        AABB bounds = AABB::fromPoint(vtx[a].pos);
+        bounds = AABB::merge(bounds, AABB::fromPoint(vtx[b].pos));
+        bounds = AABB::merge(bounds, AABB::fromPoint(vtx[c].pos));
+        triangles.emplace(BVH<Triangle>::item{.value = {a, b, c}, .bounds = bounds});
+    }
+
+    bvh.construct({triangles.begin(), triangles.end()});
 
     if (vtx.size()) {
         vec3 l, h;
@@ -53,6 +71,7 @@ Mesh::Mesh(Mesh&& b) noexcept:
     material(b.material),
     vtx(std::move(b.vtx)),
     ind(std::move(b.ind)),
+    bvh(std::move(b.bvh)),
     tag(std::move(b.tag)),
     bounds(b.bounds),
     inertia(b.inertia)

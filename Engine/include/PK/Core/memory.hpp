@@ -30,7 +30,7 @@ namespace pk {
 
     template <typename T = char>
     [[nodiscard]] T* alloc(u32 n) {
-        return static_cast<T*>(::operator new(sizeof(T) * n, std::align_val_t(alignof(T))));
+        return (T*) (::operator new(sizeof(T) * n, std::align_val_t(alignof(T))));
     }
 
     template <typename T>

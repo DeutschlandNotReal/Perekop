@@ -18,7 +18,7 @@ namespace pk {
         }
 
         ray localray(Transform t) const noexcept {
-            return {t.localpnt(pos), t.localpnt(dir)};
+            return {t.localpnt(pos), t.localvec(dir)};
         }
     };
 }

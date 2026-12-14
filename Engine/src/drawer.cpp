@@ -3,7 +3,7 @@
 #include <PK/Render/scene.hpp>
 #include <PK/Render/window.hpp>
 
-#include <PK/Physics/Body.hpp>
+#include <PK/Physics/body.hpp>
 #include <PK/context.hpp>
 #include <PK/Math/format.hpp>
 #include <PK/tick.hpp>
@@ -18,22 +18,22 @@ using Perekop::scene;
 
 namespace {
     void draw(const ModelHandle& model, const mat4& VP) noexcept {
-        const MeshHandle* meshptr = model.meshID.get();
+        const MeshHandle* meshptr = model.mesh;
 
         if (!meshptr) {
-            warn(std::format("Model {} missing mesh", (u32)model.getID()));
+            warn(std::format("Model {} missing mesh", (u32)model.id()));
             return;
         }
 
         const MeshHandle& mesh = *meshptr;
 
         if (!mesh.material) {
-            warn(std::format("Mesh {} missing a material", (u32)mesh.getID()));
+            warn(std::format("Mesh {} missing a material", (u32)mesh.id()));
             return;
         }
 
         if (!mesh.loaded()) {
-            warn(std::format("Mesh {} isn't even loaded son", (u32)mesh.getID()));
+            warn(std::format("Mesh {} isn't even loaded son", (u32)mesh.id()));
             return;
         }
 

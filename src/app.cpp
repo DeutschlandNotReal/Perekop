@@ -2,7 +2,6 @@
 #include <PK/context.hpp>
 #include <PK/Render/material.hpp>
 #include <PK/Render/window.hpp>
-#include <PK/Math/random.hpp>
 #include <PK/Render/scene.hpp>
 #include <PK/Math/format.hpp>
   
@@ -17,8 +16,8 @@ using Perekop::scene;
 
 static auto& mouse = window.mouse;
 static auto& input = window.input;
-
-static Event<> postrender;
+static bool rightDragged{false};
+static bool cloneRequested{false};
 
 namespace {
     Material mainMaterial;
@@ -47,6 +46,26 @@ namespace {
 
     static vector<WireboxRender> wireboxes;
     static consumer<> wireboxdraw;
+
+    void destroyPlacement(ModelHandle& model) {
+        const BodyID bodyID = model.body;
+        BodyHandle* body = bodyID;
+        if (bodyID && (!body || body->model == model.id())) {
+            for (u32 i{0}; i < JointHandle::items.size();) {
+                JointHandle& joint = JointHandle::items.begin()[i];
+                if (joint.A.body == bodyID || joint.B.body == bodyID)
+                    joint.destroy();
+                else
+                    ++i;
+            }
+
+            if (body)
+                body->destroy();
+        }
+
+        model.destroy();
+    }
+
     void loadWirebox() noexcept {
         static VtxArray VAO; static Buffer IBO;
         VAO = VtxArray::create();
@@ -96,44 +115,6 @@ namespace {
         };
     }
 
-    void loadBVHView() {
-        postrender.bind([&]{
-            const span<ModelBVH::node> nodes = Perekop::getModelBVH().getNodes();
-            auto VP = window.camera->VP();
-
-            if (true) return;
-            
-            for (const ModelHandle& model : ModelHandle::items) {
-                AABB bounds = model.bounds.transform(model.t, model.scale);
-                wireboxes.emplace(
-                    model.bounds.getCentre(),
-                    mat3{1.f},
-                    model.bounds.getExtent(),
-                    vec4{0.f, 1.f, 0.f, .3f}
-                );
-            }
-
-            for (const ModelHandle& model : ModelHandle::items) {
-                wireboxes.emplace(
-                    model.bounds.getCentre() + model.t.pos,
-                    (mat3) model.t,
-                    model.bounds.getExtent(),
-                    vec4{0.f, 0.f, 1.f, .3f}
-                );
-            }
-
-            for (const auto& node : nodes) {
-                if (window.input.held('L') && !node.leaf) continue;
-
-                wireboxes.emplace(
-                    node.bounds.getCentre(),
-                    mat3{1.f},
-                    node.bounds.getExtent(),
-                    vec4{.3f, .3f, .3f, .05f}
-                );
-            }
-        });
-    }
 }
 
 void Perekop::onInit() {
@@ -143,12 +124,27 @@ void Perekop::onInit() {
 
     camera.connect(window);
 
+    mouse.onPress.bind([](Mouse::Key key) {
+        if (key == Mouse::Key::right)
+            rightDragged = false;
+    });
+
+    mouse.onMove.bind([](vec2) {
+        if (mouse.held(Mouse::Key::right))
+            rightDragged = true;
+    });
+
+    mouse.onRelease.bind([](Mouse::Key key) {
+        if (key == Mouse::Key::right)
+            cloneRequested = !rightDragged;
+    });
+
     vector<Model> placements;
     PKG::ImportPlacement(
         assets/"models/zelensky.glb",
         placements,
         [](MeshHandle& mesh, auto name){
-            pk::success(std::format("Loading mesh {}, ID {}", name, (u32)mesh.getID()));
+            pk::success(std::format("Loading mesh {}, ID {}", name, (u32)mesh.id()));
             mesh.tag = name[0];
             mesh.material = &mainMaterial;
             mesh.load();
@@ -156,49 +152,63 @@ void Perekop::onInit() {
         }
     );
 
-    auto rd = std::random_device();
-    RNG rng(rd());
+    // Fixed offsets make ray and collision tests repeatable.
+    const vec3 offsets[] = {
+        {-1.5f, 0.f, -8.f},
+        { 1.5f, 0.f, -8.f}
+    };
 
-    i32 k = 200;
-    while (--k > 0) {
-        vec3 at = randomvec(rng, vec3{-50}, vec3{50});
-        vec3 to = randomvec(rng, vec3{-50}, vec3{50});
-
-        Transform T = Transform(at).lookAlong(normalize(to));
-
+    for (u32 k{0}; k < 2; ++k) {
+        Transform T{offsets[k]};
+        BodyID rootID;
 
         for (const Model& place : placements) {
             ModelHandle& model = ModelHandle::create(place);
-            model.t *= T;
+            model.t = T * model.t;
 
             BodyHandle& body = BodyHandle::create(model);
             body.iMass = pk::rcp(1);
-            body.vel = cross(
-                getWeight(body.t), 
-                vec3{0, 1, 0}
-            ) * 5.f;
+            body.tag = k + 1;
+            body.shapeType = physics::shapeType::precise;
+
+            if (!rootID) {
+                rootID = body.id();
+                body.vel = k == 0 ? vec3{1.f, 0.f, 0.f} : vec3{-1.f, 0.f, 0.f};
+            } else {
+                BodyHandle* root = rootID;
+                body.vel = root->vel;
+                vec3 anchor = root->t.pos;
+                JointHandle::create(Joint::makeWeld())
+                    .attach0(*root, root->t.localpnt(anchor))
+                    .attach1(body, body.t.localpnt(anchor));
+            }
         }
     }
     
-    loadBVHView();
 }
 
-
-static ModelID lasthit;
-static vector<u32> raytrace;
+static vector<u32> meshRaytrace;
+static float cooldown = 0.f;
 void Perekop::onStep(f32 dt) {
+    cooldown = max(0.f, cooldown - dt);
     camera.step(dt);
 
-
-    raytrace.clear();
-    rayresult hit = Perekop::raycast(mouse.getRay(), &raytrace);
+    meshRaytrace.clear();
+    ray currentRay = mouse.getRay();
+    rayresult hit = Perekop::raycast(currentRay, nullptr);
 
     if (hit.hit) {
-        lasthit = hit.hit;
-        const auto& nodes = Perekop::getModelBVH().getNodes();
-        Model& model = *hit.hit.get();
+        ModelHandle* mptr = hit.hit;
+        if (!mptr) return;
 
-        AABB bounds = model.bounds.transform(model.t);
+        Model& model = *mptr;
+
+        if (input.held('F')) {
+            if (BodyHandle* body = model.body; body && body->model == hit.hit->id())
+                body->applyImpulse(normalize(currentRay.dir) * (.5f * dt), hit.pos);
+        }
+
+        AABB bounds = model.bounds.transform(model.t, model.scale);
         wireboxes.emplace(
             bounds.getCentre(),
             mat3{1.f},
@@ -206,30 +216,67 @@ void Perekop::onStep(f32 dt) {
             vec4{1.f, 1.f, 0.f, .3f}
         );
 
-        if (false) for (u32 id : raytrace) {
-            AABB box = nodes[id].bounds;
+        MeshHandle* mesh = model.mesh;
+        if (mesh) {
+            ray local = currentRay.localray(model.t);
+            local.pos /= model.scale;
+            local.dir /= model.scale;
+            mesh->raycast(local, &meshRaytrace);
 
-            static constexpr vec4 colA = {1.f, .0f, .0f, .3f};
-            static constexpr vec4 colB = {.0f, 1.f, .0f, .3f};
-            wireboxes.emplace(
-                box.getCentre(),
-                mat3{1.f},
-                box.getExtent(),
-                mix(colA, colB, id / (float) raytrace.size())
-            );
+            const auto nodes = mesh->bvh.getNodes();
+            auto drawNode = [&](const BVH<Mesh::Triangle>::node& node) {
+                if (input.held('L') && !node.leaf) return;
+
+                wireboxes.emplace(
+                    model.t.worldpnt(node.bounds.getCentre() * model.scale),
+                    (mat3) model.t,
+                    node.bounds.getExtent() * glm::abs(model.scale),
+                    node.leaf ? vec4{1.f, .2f, .8f, .45f} : vec4{.1f, .8f, 1.f, .3f}
+                );
+            };
+
+            if (input.held('B')) {
+                for (const auto& node : nodes)
+                    drawNode(node);
+            } else {
+                for (u32 id : meshRaytrace)
+                    drawNode(nodes[id]);
+            }
         }
-    }
 
-    if (lasthit) {
+        if (cooldown != 0.f) {
+            cloneRequested = false;
+            return;
+        }
+
         if (mouse.held(Mouse::Key::left)) {
-            if (lasthit.get()) lasthit.get()->destroy();
+            cloneRequested = false;
+            destroyPlacement(*hit.hit);
+            cooldown += .5f;
+        } else if (cloneRequested) {
+            cloneRequested = false;
+            const ModelID sourceModelID = hit.hit->id();
+            const BodyID sourceBodyID = hit.hit->body;
+            ModelHandle& newmodel = hit.hit->clone();
+            newmodel.body = nullid;
+
+            if (BodyHandle* sourceBody = sourceBodyID;
+                sourceBody && sourceBody->model == sourceModelID) {
+                BodyHandle& newbody = sourceBody->clone();
+                newbody.model = newmodel.id();
+                newbody.tag = 0;
+                newmodel.body = newbody.id();
+                newbody.vel *= -1.f;
+            }
+            cooldown += .5f;
         }
+    } else {
+        cloneRequested = false;
     }
 }
 
 void Perekop::onRender() {
     if (input.held('R')) return;
-    postrender.invoke();
     wireboxdraw();
     wireboxes.clear();
 }

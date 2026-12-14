@@ -1,4 +1,4 @@
-#include <PK/Render/Mesh.hpp>
+#include <PK/Render/mesh.hpp>
 #include <cgltf.h>
 
 using namespace pk;

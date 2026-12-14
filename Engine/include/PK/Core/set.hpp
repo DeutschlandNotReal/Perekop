@@ -17,11 +17,11 @@ namespace pk {
         SID<T> free;
 
         constexpr SID<T> find(SID<T> idt) const noexcept {
-            if (!idt || idt.gen & 128 || idt.inx > index.size()) return nullid;
+            if (!idt || idt.gen & 128 || idt.inx >= index.size()) return nullid;
         
             SID<T> dpos = index[idt.inx];
 
-            if (dpos.gen != idt.gen || dpos > data.size()) return nullid;
+            if (dpos.gen != idt.gen || dpos.inx >= data.size()) return nullid;
           
             return dpos;
         };
@@ -35,7 +35,7 @@ namespace pk {
             constexpr auto* operator[](this auto&& v, SID<T> i) noexcept { 
                 SID<T> dpos = v.find(i);
             
-                return dpos ? v.data.begin() + dpos.inx : nullptr;
+                return dpos.x != nullid ? v.data.begin() + dpos.inx : nullptr;
             }
 
             template <typename... args>
@@ -63,9 +63,10 @@ namespace pk {
 
                 if (dpos.inx != data.size() - 1) {
                     handle<T>& back = data.back();
-                    index[back.getID().inx] = {dpos.inx, back.getID().gen};
+                    index[back.id().inx] = {dpos.inx, back.id().gen};
                     data[dpos.inx] = std::move(back);
                 }
+
                 data.pop();
 
                 index[i.inx] = {free.inx, i.gen | 128u};
@@ -84,8 +85,11 @@ namespace pk {
             template <typename... args>
             handle(args&&... arg) requires(std::is_constructible_v<T, args...>): T(std::forward<args>(arg)...) {}
 
-            const SID<T> getID() const noexcept { return ID; }
-            SID<T> getID() noexcept { return ID; }
+            operator const SID<T>() const noexcept { return ID; }
+            operator SID<T>() noexcept { return ID; }
+
+            const SID<T> id() const noexcept { return ID; }
+            SID<T> id() noexcept { return ID; }
 
             template <typename... args>
             inline static handle& create(args&&... arg) requires (std::is_constructible_v<T, args...>) { 
@@ -94,6 +98,11 @@ namespace pk {
 
             void destroy() { 
                 return items.destroy(ID); 
+            }
+
+            handle& clone() {
+                T copy = static_cast<const T&>(*this);
+                return items.create(std::move(copy));
             }
     };
 
@@ -112,13 +121,21 @@ namespace pk {
             SID(u32 x) noexcept: x(x) {}
             SID(u32 inx, u32 gen) noexcept: inx(inx), gen(gen) {}
 
-            operator u32() const noexcept { return x; }
+            explicit operator u32() const noexcept { return x; }
 
-            auto* get() const noexcept {
-                return handle<T>::items[*this];
-            }
+            operator handle<T>*() const noexcept { return handle<T>::items[*this]; }
 
-            explicit operator bool() const noexcept { return x != nullid; }
-            bool operator!()         const noexcept { return x == nullid; }
+            auto* operator->(this auto&& self) noexcept { return handle<T>::items[self]; }
+            auto& operator*(this auto&& self) noexcept { return *handle<T>::items[self]; }
+
+            bool operator!() const noexcept { return x == nullid; }
+
+            bool operator==(SID other) const noexcept { return x == other.x; }
     };
+
+    template <typename T>
+    bool operator==(handle<T> a, handle<T> b) noexcept { return a.id() == b.id(); }
+
+    template <typename T>
+    bool operator!=(handle<T> a, handle<T> b) noexcept { return a.id() != b.id(); }
 }

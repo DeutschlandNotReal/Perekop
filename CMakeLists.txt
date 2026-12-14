@@ -36,12 +36,14 @@ target_link_libraries(Perekop PRIVATE
     glfw
     freetype
     OpenGL::GL
-    # stdc++exp
 )
 
 if(MSVC)
     target_compile_options(Perekop PRIVATE $<$<CONFIG:Debug>:/W4>)
 else()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_link_libraries(Perekop PRIVATE stdc++exp)
+    endif()
     target_compile_options(Perekop PRIVATE
         $<$<CONFIG:Debug>:>
         $<$<CONFIG:Release>:-O3 -funroll-loops>

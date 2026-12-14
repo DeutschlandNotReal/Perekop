@@ -1,4 +1,4 @@
-#include <PK/Render/Camera.hpp>
+#include <PK/Render/camera.hpp>
 #include <PK/Render/window.hpp>
 #include <PK/context.hpp>
 using namespace pk;

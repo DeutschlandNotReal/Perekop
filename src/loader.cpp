@@ -17,7 +17,7 @@ void PKG::ImportPlacement(
         MeshHandle& mesh = MeshHandle::create(std::move(datamesh));
         namer(mesh, info.name);
         
-        Model model{.meshID = mesh.getID(), .t = t, .scale = vec3{1.f}, .bounds = mesh.bounds};
+        Model model{.mesh = mesh.id(), .t = t, .scale = vec3{1.f}, .bounds = mesh.bounds};
 
         out.push(std::move(model));
     });

@@ -11,7 +11,7 @@ namespace pk {
             }; 
 
             struct Attachment {
-                BodyID bodyID; 
+                BodyID body;
                 vec3 pos{0.f};
             };
 
@@ -53,14 +53,14 @@ namespace pk {
             }
 
             Joint& attach0(BodyHandle &Body, vec3 pos) noexcept {
-                A = {.bodyID = Body.getID(), .pos = pos};
+                A = {.body = Body, .pos = pos};
                 
                 rotA = Body.t;
                 return *this;
             }
 
             Joint& attach1(BodyHandle &Body, vec3 pos) noexcept {
-                B = {.bodyID = Body.getID(), .pos = pos};
+                B = {.body = Body, .pos = pos};
         
                 if (type == Form::weld)
                     relRot = conjugate(rotA) * Body.t.rot;

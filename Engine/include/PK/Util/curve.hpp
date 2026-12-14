@@ -1,8 +1,6 @@
 #pragma once
 #include <PK/Math/extra.hpp>
-#include <PK/Math/typedef.hpp>
 #include <PK/Core/vector.hpp>
-#include <PK/Core/algorithm.hpp>
 
 #include <limits>
 #include <initializer_list>
@@ -29,8 +27,9 @@ namespace pk {
                     values.push(v);
                 }
 
-                span<CurveEntry> sortedValues{values};
-                insertsort<CurveEntry>(sortedValues);
+                std::sort(values.begin(), values.end(), [](const CurveEntry& a, const CurveEntry& b) {
+                    return a.t < b.t;
+                });
             }
 
             T operator[](f32 t) const noexcept {

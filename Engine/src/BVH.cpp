@@ -1,197 +1,164 @@
-#include <PK/Physics/ModelBVH.hpp>
+#include <PK/Render/mesh.hpp>
 #include <PK/Core/stack.hpp>
-
-#include <algorithm>
 
 using namespace pk;
 
 namespace {
-    constexpr i32 leafSize{4};
-    constexpr f32 noHit{1e30f};
+    using trianglePoints = array<vec3, 3>;
+    using triangleItem = BVH<Mesh::Triangle>::item;
 
-    f32 enter(const AABB& box, vec3 o, vec3 inv, f32 tmax) noexcept {
-        vec3 a = (box.min - o) * inv, b = (box.max - o) * inv;
-        vec3 lo = glm::min(a, b), hi = glm::max(a, b);
-
-        f32 tn = pk::max(lo.x, lo.y, lo.z, 0.f);
-        f32 tf = pk::min(hi.x, hi.y, hi.z, tmax);
-
-        return tn <= tf ? tn : -1.f;
-    }
-}
-
-void ModelBVH::clear() noexcept {
-    items.clear();
-    nodes.clear();
-}
-
-void ModelBVH::construct(span<ModelHandle> handles) {
-    clear();
-    items.reserve(handles.size());
-
-    for (const ModelHandle& model : handles)
-        items.emplace(item{model.getID(), model.bounds.transform(model.t, model.scale)});
-
-    if (items.empty()) return;
-
-    nodes.reserve(items.size());
-
-    auto build = [&](auto&& self, i32 i, i32 j) -> i32 {
-        i32 id = nodes.size();
-        nodes.emplace();
-
-        AABB box = items[i].bounds;
-        vec3 lo = box.getCentre(), hi = lo;
-
-        for (i32 k{i + 1}; k < j; ++k) {
-            const AABB& b = items[k].bounds;
-            vec3 c = b.getCentre();
-
-            box = AABB::merge(box, b);
-            lo  = glm::min(lo, c);
-            hi  = glm::max(hi, c);
-        }
-
-        nodes[id].bounds = box;
-
-        if (j - i <= leafSize) {
-            nodes[id].leaf = true;
-            nodes[id].lhs  = i;
-            nodes[id].rhs  = j;
-            return id;
-        }
-
-        vec3 e = hi - lo;
-        i32 axis = e.x > e.y ? (e.x > e.z ? 0 : 2) : (e.y > e.z ? 1 : 2);
-        i32 mid  = (i + j) / 2;
-
-        std::nth_element(
-            items.begin() + i, items.begin() + mid, items.begin() + j,
-            [axis](const item& a, const item& b) {
-                return a.bounds.min[axis] + a.bounds.max[axis] < b.bounds.min[axis] + b.bounds.max[axis];
-            }
-        );
-
-        i32 l = self(self, i, mid);
-        i32 r = self(self, mid, j);
-
-        nodes[id].lhs = l;
-        nodes[id].rhs = r;
-
-        return id;
+    struct triangle {
+        trianglePoints points, edges;
+        vec3 normal;
+        AABB bounds;
     };
 
-    build(build, 0, items.size());
-}
+    f32 intersect(ray r, const Mesh& mesh, const Mesh::Triangle& triangle) noexcept {
+        vec3 a = mesh.vtx[triangle.a].pos;
+        vec3 edge0 = mesh.vtx[triangle.b].pos - a;
+        vec3 edge1 = mesh.vtx[triangle.c].pos - a;
+        vec3 p = cross(r.dir, edge1);
+        f32 determinant = dot(edge0, p);
+        if (glm::abs(determinant) < 1e-8f) return -1.f;
 
-span<ModelID> ModelBVH::query(AABB bounds) const noexcept {
-    static thread_local vector<ModelID> out;
-    out.clear();
+        f32 inverse = 1.f / determinant;
+        vec3 fromA = r.pos - a;
+        f32 u = dot(fromA, p) * inverse;
+        if (u < 0.f || u > 1.f) return -1.f;
 
-    stack<i32, 128> stack;
-    if (!nodes.empty()) stack.push(0);
+        vec3 q = cross(fromA, edge0);
+        f32 v = dot(r.dir, q) * inverse;
+        if (v < 0.f || u + v > 1.f) return -1.f;
 
-    while (stack.size()) {
-        const node& n = nodes[stack.pop()];
-        if (!n.bounds.intersects(bounds)) continue;
-
-        if (n.leaf) {
-            for (i32 k{n.lhs}; k < n.rhs; ++k)
-                if (items[k].bounds.intersects(bounds)) out.emplace(items[k].id);
-            continue;
-        }
-
-        stack.push(n.rhs);
-        stack.push(n.lhs);
+        f32 distance = dot(edge1, q) * inverse;
+        return distance >= 0.f ? distance : -1.f;
     }
 
-    pk::success(std::format("Murked {} BVH nodes", stack.size()));
+    AABB transformBounds(AABB bounds, vec3 offset, mat3 transform) noexcept {
+        return AABB::fromExtent(
+            offset + transform * bounds.getCentre(),
+            abs(transform) * bounds.getExtent()
+        );
+    }
 
-    return span<ModelID>{out.begin(), out.end()};
+    bool separated(vec3 axis, const trianglePoints& a, const trianglePoints& b) noexcept {
+        f32 length2 = dot(axis, axis);
+        if (length2 < 1e-12f) return false;
+
+        f32 amin = dot(a[0], axis), amax = amin;
+        f32 bmin = dot(b[0], axis), bmax = bmin;
+        for (u32 i{1}; i < 3; ++i) {
+            f32 pa = dot(a[i], axis), pb = dot(b[i], axis);
+            amin = glm::min(amin, pa);
+            amax = glm::max(amax, pa);
+            bmin = glm::min(bmin, pb);
+            bmax = glm::max(bmax, pb);
+        }
+
+        f32 gapA = bmin - amax, gapB = amin - bmax;
+        return (gapA > 0.f && gapA * gapA > 1e-10f * length2) ||
+               (gapB > 0.f && gapB * gapB > 1e-10f * length2);
+    }
+
+    triangle getTriangle(
+        const Mesh& mesh, const triangleItem& item,
+        mat3 transform = mat3{1.f}, vec3 offset = vec3{0.f}
+    ) noexcept {
+        const Mesh::Triangle& indices = item.value;
+        trianglePoints points{
+            offset + transform * mesh.vtx[indices.a].pos,
+            offset + transform * mesh.vtx[indices.b].pos,
+            offset + transform * mesh.vtx[indices.c].pos
+        };
+        trianglePoints edges{
+            points[1] - points[0],
+            points[2] - points[1],
+            points[0] - points[2]
+        };
+        return {points, edges, cross(edges[0], edges[1]), transformBounds(item.bounds, offset, transform)};
+    }
+
+    bool intersects(const triangle& a, const triangle& b) noexcept {
+        if (!b.bounds.intersects(a.bounds) ||
+            separated(a.normal, a.points, b.points) ||
+            separated(b.normal, a.points, b.points))
+            return false;
+
+        for (vec3 edge : a.edges)
+            if (separated(cross(a.normal, edge), a.points, b.points))
+                return false;
+        for (vec3 edge : b.edges)
+            if (separated(cross(b.normal, edge), a.points, b.points))
+                return false;
+        for (vec3 edgeA : a.edges)
+            for (vec3 edgeB : b.edges)
+                if (separated(cross(edgeA, edgeB), a.points, b.points))
+                    return false;
+
+        return true;
+    }
 }
 
+f32 Mesh::raycast(ray r, vector<u32>* traceback) const noexcept {
+    return bvh.cast(r, [this](const Triangle& triangle, ray ray) {
+        return intersect(ray, *this, triangle);
+    }, traceback).dst;
+}
 
-ModelBVH::rayresult ModelBVH::cast(ray r, vector<u32>* traceback) const noexcept {
-    rayresult result {.dst = inf };
+bool Mesh::intersects(
+    const Mesh& other, Transform space, vec3 scale,
+    Transform otherSpace, vec3 otherScale
+) const noexcept {
+    auto nodesA = bvh.getNodes();
+    auto nodesB = other.bvh.getNodes();
+    auto trianglesA = bvh.getItems();
+    auto trianglesB = other.bvh.getItems();
+    if (nodesA.size() == 0 || nodesB.size() == 0 ||
+        glm::abs(scale.x) < 1e-8f || glm::abs(scale.y) < 1e-8f || glm::abs(scale.z) < 1e-8f ||
+        glm::abs(otherScale.x) < 1e-8f || glm::abs(otherScale.y) < 1e-8f || glm::abs(otherScale.z) < 1e-8f)
+        return false;
 
-    if (nodes.empty()) return result;
-    vec3 invdir = rcp(r.dir);
+    quat invRot = conjugate(otherSpace.rot);
+    vec3 invScale = 1.f / otherScale;
+    mat3 rotation = mat3_cast(invRot * space.rot);
+    mat3 relative{
+        invScale * (rotation[0] * scale.x),
+        invScale * (rotation[1] * scale.y),
+        invScale * (rotation[2] * scale.z)
+    };
+    vec3 offset = (invRot * (space.pos - otherSpace.pos)) * invScale;
 
-    
-    struct record { ModelID id; f32 t; };
-    stack<record, 128> querystack;
+    struct pair { u32 a, b; };
+    stack<pair, 128> pending;
+    pending.push(0, 0);
 
-    f32 t0 = nodes[0].bounds.raycast(r, invdir);
-    if (t0 >= 0.f) querystack.push(0, t0);
+    while (pending.size()) {
+        auto [idA, idB] = pending.pop();
+        const auto& nodeA = nodesA[idA];
+        const auto& nodeB = nodesB[idB];
+        if (!nodeB.bounds.intersects(transformBounds(nodeA.bounds, offset, relative)))
+            continue;
 
-    while (querystack.size()) {
-        auto [id, t] = querystack.pop();
-        if (t > result.dst) continue;
-
-        const node& n = nodes[id];
-
-        static auto push = [&](record rec){ 
-            querystack.push(rec); 
-            if (traceback) traceback->push(rec.id); 
-        };
-
-        if (n.leaf) {
-            for (i32 k{n.lhs}; k < n.rhs; ++k) {
-                f32 td = items[k].bounds.raycast(r, invdir);
-                if (td < 0.f) continue;
-
-                result.dst = td;
-                result.hit = items[k].id;
+        if (nodeA.leaf && nodeB.leaf) {
+            for (u32 i{nodeA.lhs}; i < nodeA.rhs; ++i) {
+                triangle a = getTriangle(*this, trianglesA[i], relative, offset);
+                for (u32 j{nodeB.lhs}; j < nodeB.rhs; ++j) {
+                    triangle b = getTriangle(other, trianglesB[j]);
+                    if (::intersects(a, b))
+                        return true;
+                }
             }
             continue;
         }
 
-        f32 tl = nodes[n.lhs].bounds.raycast(r, invdir);
-        f32 tr = nodes[n.rhs].bounds.raycast(r, invdir);
-
-        record rec0 = {n.rhs, tr}, rec1 = {n.lhs, tl};
-        if (rec0.t < rec1.t) std::swap(rec0, rec1);
-
-            
-        if (rec0.t >= 0.f) push(rec0);
-        if (rec1.t >= 0.f) push(rec1);
+        if (nodeB.leaf || (!nodeA.leaf && nodeA.count >= nodeB.count)) {
+            pending.push(nodeA.rhs, idB);
+            pending.push(nodeA.lhs, idB);
+        } else {
+            pending.push(idA, nodeB.rhs);
+            pending.push(idA, nodeB.lhs);
+        }
     }
 
-    if (result.dst >= 0.f) result.pos = r.pos + r.dir * result.dst;
-
-    return result;
-    
-}
-
-ModelBVH::iterator::iterator(ModelBVH* bvh) noexcept : bvh{bvh} {
-    if (!bvh->nodes.empty())
-        nodestack[nodeptr++] = 0;
-}
-
-ModelBVH::iterator::iterator(const ModelBVH* bvh) noexcept
-    : iterator{const_cast<ModelBVH*>(bvh)} {}
-
-auto& ModelBVH::iterator::operator*(this auto&& v) noexcept {
-    return v.bvh->nodes[v.nodestack[v.nodeptr - 1]];
-}
-
-ModelBVH::iterator& ModelBVH::iterator::operator++() noexcept {
-    if (!nodeptr) return *this;
-
-    const node& n = bvh->nodes[nodestack[--nodeptr]];
-
-    if (!n.leaf) {
-        nodestack[nodeptr++] = n.rhs;
-        nodestack[nodeptr++] = n.lhs;
-    }
-
-    return *this;
-}
-
-bool ModelBVH::iterator::operator==(bool end) noexcept {
-    return (nodeptr == 0) == end;
-}
-
-bool ModelBVH::end() const noexcept {
-    return nodes.empty();
+    return false;
 }

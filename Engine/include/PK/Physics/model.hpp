@@ -1,15 +1,15 @@
 #pragma once
 #include <PK/Math/transform.hpp>
 #include <PK/Core/set.hpp>
-#include <PK/Render/Mesh.hpp>
+#include <PK/Render/mesh.hpp>
 
 namespace pk {
     class Body;
 
     class Model {
         public:
-            MeshID meshID;
-            SID<Body> bodyID;
+            MeshID mesh;
+            SID<Body> body;
            
             Transform t;
             vec3 scale{1};

@@ -6,7 +6,7 @@
 #include <PK/tick.hpp>
 #include <PK/context.hpp>
 #include <PK/Util/file.hpp>
-#include <PK/Render/Mesh.hpp>
+#include <PK/Render/mesh.hpp>
 #include <PK/Render/window.hpp>
 #include <PK/Util/time.hpp>
 
@@ -54,11 +54,6 @@ i32 main() {
 
             i32 ticks = pk::min((i32)(fdt / dt), maxSteps);
         
-            Perekop::ModelBVH.construct({
-                ModelHandle::items.begin(), 
-                ModelHandle::items.end()
-            });
-
             for (i32 i{0}; i < ticks; ++i) {
                 Perekop::stepPhysics(dt);
                 Perekop::onStep(dt);
@@ -76,10 +71,25 @@ i32 main() {
     return 0;
 }
 
-const ModelBVH& Perekop::getModelBVH() noexcept {
-    return Perekop::ModelBVH;
+const BVH<ModelID>& Perekop::getModelBVH() noexcept {
+    return Perekop::modelBVH;
 }
 
 rayresult Perekop::raycast(ray ray, pk::vector<u32>* trace) noexcept {
-    return Perekop::ModelBVH.cast(ray, trace);
+    return Perekop::modelBVH.cast(ray, [](ModelID id, pk::ray r) {
+        ModelHandle* model = id;
+        if (!model) return -1.f;
+
+        vec3 scale = model->scale;
+        if (glm::abs(scale.x) < 1e-8f || glm::abs(scale.y) < 1e-8f || glm::abs(scale.z) < 1e-8f)
+            return -1.f;
+
+        pk::ray local = r.localray(model->t);
+        local.pos /= scale;
+        local.dir /= scale;
+        if (model->bounds.raycast(local) < 0.f) return -1.f;
+
+        MeshHandle* mesh = model->mesh;
+        return mesh ? mesh->raycast(local) : -1.f;
+    }, trace);
 }

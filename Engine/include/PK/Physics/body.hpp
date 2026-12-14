@@ -1,7 +1,7 @@
 #pragma once
 #include "./model.hpp"
 #include "./shape.hpp"
-#include <PK/Render/Mesh.hpp>
+#include <PK/Render/mesh.hpp>
 #include <PK/Core/set.hpp>
 
 namespace pk { 
@@ -12,8 +12,10 @@ namespace pk {
             Body() = default;
             Body(const ModelHandle&) noexcept;
 
-            ModelID modelID;
+            ModelID model;
             vec3 inertia{0.f};
+            mat3 worldInertia{0.f};
+            bool worldInertiaValid{false};
 
             Transform t;
             vec3 vel    {0},
@@ -26,6 +28,7 @@ namespace pk {
 
             physics::shapeType shapeType{physics::shapeType::box};
             void impulse(vec3 force, vec3 point = vec3{0.f}) noexcept;
+            void applyImpulse(vec3 impulse, vec3 point) noexcept;
 
             vec4 getRAxis() const noexcept {
                 f32 speed = length(avel);

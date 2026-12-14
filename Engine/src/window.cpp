@@ -1,6 +1,6 @@
 #define PK_INTERNAL
 
-#include <PK/Render/Camera.hpp>
+#include <PK/Render/camera.hpp>
 #include <PK/Render/window.hpp>
 
 #include <glad/glad.h>
@@ -12,6 +12,9 @@ using namespace pk;
 Window Window::create(i32 width, i32 height, const char* title) noexcept {
     Window win;
     win.handle = glfwCreateWindow(width, height, title, nullptr, nullptr);
+    if (!win.handle) return win;
+
+    glfwSetWindowUserPointer(win.handle, &win);
     
     glfwSetWindowSizeCallback(win.handle, [](GLFWwindow* native, i32 width, i32 height) {
         Window* self = (Window*) glfwGetWindowUserPointer(native);
@@ -157,8 +160,10 @@ vec2 Mouse::getPos() const noexcept {
 ray Mouse::getRay() const noexcept {
     Camera* cam = win->camera;
     if (!cam) return {};
-    vec2 pos = getPos();
     vec2 size = win->getSize();
+    if (size.x <= 0.f || size.y <= 0.f) return {};
+
+    vec2 pos = isLocked() ? size * .5f : getPos();
 
     vec2 ndc = vec2{
         2.f * pos.x / size.x - 1.f,
@@ -187,12 +192,15 @@ Window::Window(Window&& other) noexcept:
     input(this),
     mouse(this),
     handle(exchange(other.handle, nullptr))
-{}
+{
+    if (handle) glfwSetWindowUserPointer(handle, this);
+}
 
 Window& Window::operator=(Window&& other) noexcept {
     if (&other == this) return *this;
 
     exit();
     exchange(handle, other.handle, nullptr);
+    if (handle) glfwSetWindowUserPointer(handle, this);
     return *this;
 }

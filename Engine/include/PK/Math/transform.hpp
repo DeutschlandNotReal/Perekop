@@ -54,7 +54,10 @@ namespace pk {
         vec3 localvec(vec3 v) const noexcept { return conjugate(rot) * v; }
         vec3 localpnt(vec3 p) const noexcept { return conjugate(rot) * (p - pos); }
 
-        Transform inverse() const noexcept { return {-pos, conjugate(rot)}; }
+        Transform inverse() const noexcept {
+            quat inverseRot = conjugate(rot);
+            return {inverseRot * -pos, inverseRot};
+        }
 
         operator vec3() const noexcept { return pos; }
         operator quat() const noexcept { return rot; }

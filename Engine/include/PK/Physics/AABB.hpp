@@ -44,11 +44,12 @@ namespace pk {
         constexpr vec3 getCentre() const noexcept { return .5f * (min+max); }
 
         constexpr AABB transform(Transform space, vec3 scale = vec3{1.f}) const noexcept {
-            vec3 ext{getExtent()}, cen(getCentre());
+            vec3 ext = abs(scale) * getExtent();
+            vec3 cen = getCentre() * scale;
 
             mat3 R = space;
             ext = abs(R) * ext;
-            cen = cen + space.pos;
+            cen = space.worldpnt(cen);
 
             return AABB::fromExtent(cen, ext);
         }
